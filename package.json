@@ -48,7 +48,8 @@
     "@typescript-eslint/parser": "^8.77.0",
     "eslint": "^8.57.1",
     "jest": "~30.4.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
   },
   "files": [
     "lib",

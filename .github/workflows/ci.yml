@@ -26,6 +26,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run test:pack
+      - run: npm run site:build
 
   # Checks that the action itself starts and runs.
   action:

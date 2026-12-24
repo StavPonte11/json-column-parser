@@ -6,14 +6,14 @@
   "types": "lib/src/index.d.ts",
   "scripts": {
     "build": "cross-env NODE_ENV=production tsc",
-    "test:env": "cross-env NODE_ENV=test",
-    "test": "npm run test:env && jest",
-    "test:watch": "npm run test:env && jest --watch",
-    "test:lint": "npm run test:env && eslint . --ignore-path .gitignore",
-    "lint": "eslint .",
-    "lint:fix": "eslint --fix . --ignore-path .gitignore",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:lint": "npm run lint",
+    "lint": "eslint . --ext .ts,.js --ignore-path .gitignore",
+    "lint:fix": "eslint --fix . --ext .ts,.js --ignore-path .gitignore",
     "prepare": "npm run build",
-    "prepublish": "npm run test && npm run lint:fix"
+    "prepublishOnly": "npm run test:lint && npm test",
+    "test:pack": "node scripts/smoke-pack.mjs"
   },
   "repository": {
     "type": "git",
@@ -55,7 +55,9 @@
     "ts-jest": "^27.1.4",
     "typescript": "^4.5.5"
   },
-  "dependencies": {
-    "source-map-support": "^0.5.21"
-  }
+  "files": [
+    "lib",
+    "src",
+    "common"
+  ]
 }

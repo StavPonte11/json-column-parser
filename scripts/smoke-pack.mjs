@@ -16,6 +16,9 @@ for (const parse of [parser.parseColumnType, deep.parseColumnType]) {
 	const actual = JSON.stringify(parse('struct<a:array<int>>'));
 	if (actual !== expected) throw new Error('Unexpected output: ' + actual);
 }
+const json = JSON.stringify(toJson(parseType('struct<a:array<int>>')));
+if (json !== expected) throw new Error('Unexpected output: ' + json);
+if (safeParseType('array<').ok) throw new Error('Expected a parse error');
 `;
 
 try {
@@ -31,13 +34,13 @@ try {
 
 	writeFileSync(
 		join(dir, 'check.cjs'),
-		`const { parser } = require('json-column-parser');
+		`const { parser, parseType, safeParseType, toJson } = require('json-column-parser');
 const deep = require('json-column-parser/lib/src/utils/parseColumn.util');
 ${checks}`
 	);
 	writeFileSync(
 		join(dir, 'check.mjs'),
-		`import { parser } from 'json-column-parser';
+		`import { parser, parseType, safeParseType, toJson } from 'json-column-parser';
 import deep from 'json-column-parser/lib/src/utils/parseColumn.util.js';
 ${checks}`
 	);

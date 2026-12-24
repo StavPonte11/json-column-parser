@@ -165,6 +165,30 @@ diff(before, after, {
 
 Pass `dialect` to `flatten` and `diff` if the types aren't Hive types.
 
+## Write SQL for nested fields
+
+`unnestSql` writes the query that reads a nested field, with one row for each array element on the way.
+
+```js
+import { parseType, unnestSql } from "json-column-parser";
+
+const type = parseType("array<struct<student:struct<name:string>,grades:array<int>>>");
+
+unnestSql(type, ["[].student.name", "[].grades[]"], {
+  dialect: "trino",
+  table: "school.classes",
+  column: "data",
+});
+// SELECT
+//   e1.student.name AS name,
+//   e2.item AS grades
+// FROM school.classes AS t
+// CROSS JOIN UNNEST(t.data) AS e1 (student, grades)
+// CROSS JOIN UNNEST(e1.grades) AS e2 (item)
+```
+
+Rows with empty arrays are left out, as usual in SQL. Pass `keepEmpty: true` to keep them. Two arrays side by side need separate queries, because one query would combine every element of one with every element of the other.
+
 ## Generate TypeScript types and Zod schemas
 
 ```js

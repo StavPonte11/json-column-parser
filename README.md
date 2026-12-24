@@ -196,6 +196,29 @@ Both describe values in JSON form. These options control the output:
 
 The Zod output needs Zod 4.
 
+## JSON Schema and Avro
+
+`toJsonSchema` and `toAvro` export a type. `fromJsonSchema` and `fromAvro` import one, in the dialect you choose. All four report what couldn't be kept in `warnings`.
+
+```js
+import { formatType, fromAvro, parseType, toJsonSchema } from "json-column-parser";
+
+toJsonSchema(parseType("struct<id:bigint,price:decimal(10,2)>"));
+// {
+//   schema: { $schema: '...', type: 'object', properties: { ... } },
+//   warnings: ['price: a decimal becomes a number without its exact precision']
+// }
+
+const { type } = fromAvro(
+  { type: "record", name: "User", fields: [{ name: "id", type: ["null", "long"] }] },
+  { dialect: "trino" }
+);
+formatType(type, { dialect: "trino" });
+// row(id bigint)
+```
+
+Recursive schemas can't be written as a column type, so importing one throws an error. JSON Schema references are followed only within the same schema.
+
 ### Limitations of `parser.parseColumns` and `parser.parseColumnType`
 
 Their output stays the same in all 2.x versions, including these known problems. Use `parseType` to avoid them.

@@ -15,22 +15,34 @@ export type PathStep =
 
 const SIMPLE_NAME = /^[^\s.[\]{}|`#]+$/;
 
-const labelOf = ({ name }: Field, index: number): string =>
+const labelOf = (
+	{ name }: Pick<Field, 'name'>,
+	index: number
+): string =>
 	name === undefined
 		? `#${index + 1}`
 		: SIMPLE_NAME.test(name)
 			? name
 			: `\`${name.replace(/`/g, '``')}\``;
 
+export const childPath = (
+	parent: string,
+	kind: 'element' | 'key' | 'value'
+): string => parent + (kind === 'element' ? '[]' : `{${kind}}`);
+
+/** Start a message with the path it is about. */
+export const withPath = (path: string, message: string): string =>
+	path ? `${path}: ${message}` : message;
+
 export const fieldPath = (
 	parent: string,
-	field: Field,
+	field: Pick<Field, 'name'>,
 	index: number
 ): string => (parent ? `${parent}.` : '') + labelOf(field, index);
 
 export const memberPath = (
 	parent: string,
-	member: Field,
+	member: Pick<Field, 'name'>,
 	index: number
 ): string => `${parent}|${labelOf(member, index)}`;
 

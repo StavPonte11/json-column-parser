@@ -26,6 +26,7 @@ describe('convertType', () => {
 		['hive', 'bigquery', 'struct<m:map<string,int>>', 'STRUCT<m ARRAY<STRUCT<key STRING, value INT64>>>', 'm: map'],
 		['hive', 'bigquery', 'array<array<int>>', 'ARRAY<STRUCT<item ARRAY<INT64>>>', '[]: arrays of arrays'],
 		['trino', 'hive', 'row(varchar, bigint)', 'struct<field1:string,field2:bigint>', 'field1: unnamed'],
+		['hive', 'trino', 'struct<`a.b`:int comment \'x\'>', 'row("a.b" integer)', '`a.b`: the comment'],
 		['hive', 'trino', 'struct<a:int comment \'x\'>', 'row(a integer)', 'a: the comment'],
 		['spark', 'trino', 'struct<a:int not null>', 'row(a integer)', 'a: NOT NULL'],
 		['duckdb', 'spark', 'UINTEGER', 'bigint', 'uint32'],

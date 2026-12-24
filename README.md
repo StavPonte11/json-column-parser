@@ -113,6 +113,58 @@ convertType("struct<id:bigint,tags:map<string,int>>", { from: "hive", to: "bigqu
 
 Types without a known equivalent are kept as they are, with a warning. Converting a union throws an error if the target dialect has no union type.
 
+## List fields and compare schemas
+
+`flatten` lists every nested field with its path, and `findType` looks one up.
+
+```js
+import { diff, findType, flatten, parseType } from "json-column-parser";
+
+const type = parseType("array<struct<student:struct<name:string>,scores:map<string,int>>>");
+
+flatten(type).map(({ path, type }) => `${path} ${type}`);
+// ['[].student.name string', '[].scores{key} string', '[].scores{value} int']
+
+findType(type, "[].student.name");
+// { kind: 'primitive', name: 'string', params: [] }
+```
+
+Paths use `[]` for array elements, `{key}` and `{value}` for maps, `|name` for union members and `#2` for the second field when it has no name. Names with special characters are written in backticks, such as `` `a.b` ``.
+
+`diff` compares two versions of a type.
+
+```js
+diff(
+  parseType("struct<id:int,price:decimal(10,2)>"),
+  parseType("struct<id:bigint,price:string,note:string>")
+);
+// [
+//   { path: 'id', change: 'type', from: 'int', to: 'bigint', breaking: false },
+//   { path: 'price', change: 'type', from: 'decimal(10,2)', to: 'string', breaking: true },
+//   { path: 'note', change: 'added', to: 'string', breaking: false }
+// ]
+```
+
+| Change | Breaking by default |
+|---|---|
+| Removed field, or a renamed one | Yes |
+| Added field | Only if it's `NOT NULL` |
+| Added union member | Yes |
+| Type change | Yes, unless every old value fits, such as `int` to `bigint` |
+| Nullable to `NOT NULL` | Yes |
+| `NOT NULL` to nullable | No |
+| Different field order | No |
+
+Pass `isBreaking` to change these rules. For example, treat field order as breaking if your readers match fields by position:
+
+```js
+diff(before, after, {
+  isBreaking: ({ change }) => (change === "order" ? true : undefined),
+});
+```
+
+Pass `dialect` to `flatten` and `diff` if the types aren't Hive types.
+
 ### Limitations of `parser.parseColumns` and `parser.parseColumnType`
 
 Their output stays the same in all 2.x versions, including these known problems. Use `parseType` to avoid them.

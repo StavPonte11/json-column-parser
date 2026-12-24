@@ -7,6 +7,9 @@ export { parser, types, SupportedDataSources };
 export { parseType, safeParseType } from './core/parseType';
 export { formatType } from './core/formatType';
 export { convertType } from './convert/convertType';
+export { flatten } from './schema/flatten';
+export { findType } from './schema/path';
+export { diff } from './schema/diff';
 export { toJson } from './core/toJson';
 export { TypeParseError } from './core/errors';
 export type {
@@ -23,3 +26,5 @@ export type {
 } from './core/types';
 export type { FormatOptions } from './core/formatType';
 export type { ConvertOptions, ConvertResult } from './convert/convertType';
+export type { FlatField, FlattenOptions } from './schema/flatten';
+export type { DiffOptions, SchemaChange } from './schema/diff';

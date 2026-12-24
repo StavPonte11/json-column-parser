@@ -10,17 +10,36 @@ export type Token = {
 const TOKEN_REGEX =
 	/\s+|(`(?:[^`]|``)*`)|('(?:[^'\\]|\\[^]|'')*'|"(?:[^"\\]|\\[^]|"")*")|([<>(),:])|([^\s<>(),:`'"]+)|([`'"])/g;
 
-const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t' };
+const ESCAPES: Record<string, string> = {
+	0: '\0',
+	b: '\b',
+	n: '\n',
+	r: '\r',
+	t: '\t',
+	Z: '\x1a'
+};
+
+// Follows Spark: \uXXXX, three octal digits, then single characters.
+const ESCAPE_REGEX = /\\u([\da-fA-F]{4})|\\([0-3][0-7]{2})|\\([^])|''|""/g;
 
 const unquoteString = (raw: string): string =>
 	raw
 		.slice(1, -1)
-		.replace(/\\([^])|''|""/g, (match: string, escaped?: string) =>
-			escaped === undefined
-				? match[0] === raw[0]
-					? raw[0]
-					: match
-				: ESCAPES[escaped] ?? escaped
+		.replace(
+			ESCAPE_REGEX,
+			(match: string, hex?: string, octal?: string, char?: string) => {
+				if (hex) {
+					return String.fromCharCode(parseInt(hex, 16));
+				}
+				if (octal) {
+					return String.fromCharCode(parseInt(octal, 8));
+				}
+				if (char) {
+					return ESCAPES[char] ?? char;
+				}
+				// A doubled quote is an escape only inside the same kind of quotes.
+				return match[0] === raw[0] ? raw[0] : match;
+			}
 		);
 
 export const tokenize = (input: string): Array<Token> => {

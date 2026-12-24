@@ -23,6 +23,7 @@ describe('parseType: primitives', () => {
 		['  INT  ', int],
 		['decimal(10,2)', primitive('decimal', 10, 2)],
 		['decimal( 10 , -2 )', primitive('decimal', 10, -2)],
+		['custom(9007199254740993)', primitive('custom', '9007199254740993')],
 		['varchar(max)', primitive('varchar', 'max')],
 		['double precision', primitive('double precision')],
 		[
@@ -95,6 +96,21 @@ describe('parseType: nested types', () => {
 				{ name: 'a', type: int, comment: 'it\'s, <x>: ok' },
 				{ name: 'b', type: string, comment: 'say "hi"' }
 			]
+		});
+	});
+});
+
+describe('parseType: escapes in comments', () => {
+	it.each([
+		['\\u3042', '\u3042'],
+		['\\101', 'A'],
+		['a\\bc', 'a\bc'],
+		['\\0', '\0'],
+		['\\n\\t\\\\', '\n\t\\'],
+		['\\q\\u12', 'qu12']
+	])('%s', (escaped, comment) => {
+		expect(parseType(`struct<a:int comment '${escaped}'>`)).toMatchObject({
+			fields: [{ comment }]
 		});
 	});
 });

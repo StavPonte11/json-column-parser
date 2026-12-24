@@ -97,7 +97,10 @@ class Parser {
 			this.fail('a type parameter');
 		}
 		this.index++;
-		return /^-?\d+$/.test(text) ? Number(text) : text;
+		// Larger integers would lose digits as numbers, so they stay strings.
+		return /^-?\d+$/.test(text) && Number.isSafeInteger(Number(text))
+			? Number(text)
+			: text;
 	}
 
 	private parseField(): Field {

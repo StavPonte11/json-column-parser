@@ -6,13 +6,13 @@
 
 **Architecture:** The old pipeline in `src/utils` stays untouched. New code lives in `src/core`: a tokenizer feeds a recursive parser configured by a dialect object, producing a `TypeNode` tree. `toJson` turns that tree into the familiar JSON shape.
 
-**Tech Stack:** TypeScript 4.5, Jest 27 with Babel, ESLint 8, GitHub Actions.
+**Tech Stack:** TypeScript 5, Jest 30 with Babel, ESLint 8, GitHub Actions.
 
 **Spec:** `docs/superpowers/specs/2026-12-24-schema-toolkit-design.md`
 
 ## Global Constraints
 
-- No file in `src/utils` or `common` changes. Existing exports and output stay identical, including wrong output.
+- No file in `src/utils` or `common` changes, except lint and type fixes with identical runtime values. Existing exports and output stay identical, including wrong output.
 - Zero runtime dependencies.
 - Published `lib/...`, `src/...` and `common/...` paths keep resolving. No `exports` map.
 - Field order and duplicate names survive parsing.

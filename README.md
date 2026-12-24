@@ -219,6 +219,64 @@ formatType(type, { dialect: "trino" });
 
 Recursive schemas can't be written as a column type, so importing one throws an error. JSON Schema references are followed only within the same schema.
 
+## Infer a type from JSON, or create mock data
+
+`inferType` finds a type that fits all sample records.
+
+```js
+import { formatType, inferType, mock, parseType } from "json-column-parser";
+
+const { type, warnings } = inferType([
+  { id: 1, tags: ["a"] },
+  { id: 2, tags: [], note: "hi" },
+]);
+formatType(type);
+// struct<id:bigint,tags:array<string>,note:string>
+```
+
+If a field has different kinds of values, it becomes a string and `warnings` says where. Dates in JSON are strings, so they stay strings.
+
+`mock` creates random rows that fit a type. The same `seed` always gives the same rows.
+
+```js
+mock(parseType("struct<id:int,name:string,city:string,tags:array<string>>"), {
+  seed: 42,
+  rows: 2,
+});
+// [
+//   { id: 44829, name: "Amara", city: "Nairobi", tags: ["lotus grove", "sage haven"] },
+//   { id: 50073, name: "Lucas", city: null, tags: [null, "amber grove", null] }
+// ]
+```
+
+Use `nullRate`, `arrayLength` and `overrides` to control the values:
+
+```js
+mock(type, {
+  nullRate: 0,
+  arrayLength: [1, 5],
+  overrides: { id: ({ row }) => row + 1, "tags[]": ["new", "sale"] },
+});
+```
+
+## Describe a type to a language model
+
+`toPrompt` writes an outline of a type. For wide types, pass only the relevant fields. It always says how many fields were left out.
+
+```js
+toPrompt(
+  parseType("struct<id:bigint,student:struct<name:string,email:string>,scores:array<int>>"),
+  { include: ["id", "student.name"] }
+);
+// id bigint
+// student struct
+//   name string
+//   ... 1 more field
+// ... 1 more field
+```
+
+The saving comes from leaving fields out. An outline of a whole type is slightly longer than the type string itself.
+
 ### Limitations of `parser.parseColumns` and `parser.parseColumnType`
 
 Their output stays the same in all 2.x versions, including these known problems. Use `parseType` to avoid them.

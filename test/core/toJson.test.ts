@@ -28,6 +28,11 @@ describe('toJson', () => {
 		expect(convert(input)).toEqual(expected);
 	});
 
+	it('keeps the names of DuckDB union members', () => {
+		const type = parseType('UNION(n INTEGER, s VARCHAR)', { dialect: 'duckdb' });
+		expect(toJson(type)).toEqual({ $union: { n: 'integer', s: 'varchar' } });
+	});
+
 	it('throws instead of dropping a duplicate field', () => {
 		expect(() => convert('struct<a:struct<id:string,id:int>>')).toThrow(
 			'Duplicate field name "id"'

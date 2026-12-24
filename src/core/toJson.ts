@@ -1,5 +1,5 @@
 import { JSONObject, JSONType } from '../../common/types/type.common';
-import { StructType, TypeNode } from './types';
+import { Field, TypeNode } from './types';
 
 /**
  * Convert a type tree to compact JSON: structs become objects and arrays
@@ -18,13 +18,17 @@ export const toJson = (type: TypeNode): JSONType => {
 	case 'map':
 		return { $map: { key: toJson(type.key), value: toJson(type.value) } };
 	case 'union':
-		return { $union: type.members.map(toJson) };
+		return {
+			$union: type.members.every(({ name }) => name !== undefined)
+				? fieldsToJson(type.members)
+				: type.members.map((member: Field) => toJson(member.type))
+		};
 	case 'struct':
-		return structToJson(type);
+		return fieldsToJson(type.fields);
 	}
 };
 
-const structToJson = ({ fields }: StructType): JSONObject => {
+const fieldsToJson = (fields: Array<Field>): JSONObject => {
 	const result: JSONObject = {};
 
 	for (const { name, type } of fields) {

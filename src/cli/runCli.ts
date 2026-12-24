@@ -108,7 +108,7 @@ const readInput = (
 
 const toLines = (rows: Array<Array<string>>): string => {
 	const widths = rows[0].map((_cell: string, column: number) =>
-		Math.max(...rows.map((row: Array<string>) => row[column].length))
+		rows.reduce((width, row) => Math.max(width, row[column].length), 0)
 	);
 	return rows
 		.map(

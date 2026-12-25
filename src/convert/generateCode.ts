@@ -96,8 +96,20 @@ export const generateCode = (
 	return visit(root, 0);
 };
 
+// Names that JavaScript or TypeScript doesn't allow for a constant or a type.
+const RESERVED_NAMES = new Set(
+	(
+		'any arguments as await bigint boolean break case catch class const continue ' +
+		'debugger default delete do else enum eval export extends false finally for ' +
+		'function if implements import in instanceof interface let never new null ' +
+		'number object package private protected public return static string super ' +
+		'switch symbol this throw true try type typeof undefined unknown var void ' +
+		'while with yield z'
+	).split(' ')
+);
+
 export const checkTypeName = (name: string): string => {
-	if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
+	if (!/^[A-Za-z_$][\w$]*$/.test(name) || RESERVED_NAMES.has(name)) {
 		throw new Error(`"${name}" is not a valid type name`);
 	}
 	return name;
@@ -111,13 +123,21 @@ export const quoteProperty = (name: string): string =>
 	/^[A-Za-z_$][\w$]*$/.test(name) ? name : quoteString(name);
 
 /** Get the values of an enum, without quotes and numbers. */
-export const enumValues = ({ params }: PrimitiveType): Array<string> =>
-	params.map((param: string | number) =>
+export const enumValues = (
+	{ params }: PrimitiveType,
+	dialect: Dialect = 'hive'
+): Array<string> => {
+	// In standard SQL, only a doubled quote is an escape.
+	const escapes = dialect === 'clickhouse' ? /''|\\([^])/g : /''/g;
+	return params.map((param: string | number) =>
 		String(param)
 			.replace(/ = -?\d+$/, '')
 			.replace(/^'([^]*)'$/, '$1')
-			.replace(/''|\\([^])/g, (_match: string, escaped?: string) => escaped ?? '\'')
+			.replace(escapes, (_match: string, escaped?: string | number) =>
+				typeof escaped === 'string' ? escaped : '\''
+			)
 	);
+};
 
 export const LARGE_INTEGERS: ReadonlyArray<CommonName | undefined> = [
 	'int64',

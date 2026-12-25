@@ -43,6 +43,7 @@
     "@babel/core": "^7.29.21",
     "@babel/preset-env": "^7.29.20",
     "@babel/preset-typescript": "^7.29.17",
+    "@duckdb/node-api": "^2.0.1-r.2",
     "@types/jest": "^30.0.0",
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.77.0",

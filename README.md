@@ -354,7 +354,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: StavPonte11/json-column-parser@main
+      - uses: StavPonte11/json-column-parser@v2.1.0
         with:
           files: schemas/**/*.schema
 ```

@@ -1,6 +1,6 @@
 {
   "name": "json-column-parser",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Parse, compare, convert and query nested column types from Hive, Spark, Trino, BigQuery, DuckDB and ClickHouse",
   "main": "lib/src/index.js",
   "types": "lib/src/index.d.ts",

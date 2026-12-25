@@ -46,7 +46,7 @@ describe('changing the input format in the playground', () => {
 		['Tuple(a Int32)', 'hive', 'clickhouse'],
 		['STRUCT<a ARRAY<INT64>>', 'trino', 'bigquery'],
 		['struct<a:int>', 'bigquery', 'hive'],
-		['{"type":"record","name":"R","fields":[]}', 'hive', 'avro'],
+		['{"type":"record","name":"R","fields":[{"name":"a","type":"int"}]}', 'hive', 'avro'],
 		['{"type":"object","properties":{"a":{"type":"string"}}}', 'hive', 'json-schema'],
 		['struct<a', 'hive', undefined],
 		['not a type', 'hive', undefined]

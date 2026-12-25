@@ -16,7 +16,7 @@ const writeKey = (name: string): string =>
 	name === '__proto__' ? '[\'__proto__\']' : quoteProperty(name);
 
 const EMITTER: Emitter = {
-	primitive: (name, type, { bigint = 'string', decimal = 'string' }) => {
+	primitive: (name, type, { dialect, bigint = 'string', decimal = 'string' }) => {
 		if (LARGE_INTEGERS.includes(name)) {
 			return {
 				string: 'z.string().regex(/^-?\\d+$/)',
@@ -33,7 +33,7 @@ const EMITTER: Emitter = {
 				? 'z.number()'
 				: 'z.string().regex(/^-?\\d+(\\.\\d+)?$/)';
 		case 'enum': {
-			const values = enumValues(type).map(quoteString);
+			const values = enumValues(type, dialect).map(quoteString);
 			return values.length ? `z.enum([${values.join(', ')}])` : 'z.string()';
 		}
 		case 'int8':

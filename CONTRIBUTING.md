@@ -12,7 +12,7 @@ npm run site        # the playground, on your computer
 
 ## What must not change
 
-Code that works with one 2.x version has to work with all later ones. That includes the exact output of `parser.parseColumns` and `parser.parseColumnType`, even where it's wrong. `test/characterization.test.ts` records it. New behavior goes into new functions or options.
+Code that works with one 3.x version has to work with all later ones. New behavior goes into new functions or options. The `exports` in `package.json` list everything that users can import.
 
 The package has no runtime dependencies. Please keep it that way.
 
@@ -27,7 +27,7 @@ src/
 ├── data/      values: reading, inferring and mocking
 ├── cli/       the command
 ├── action/    the GitHub Action
-└── utils/     the original parser, which stays as it is
+└── utils/     `parser.parseColumns` and `parser.parseColumnType`
 site/          the playground
 ```
 

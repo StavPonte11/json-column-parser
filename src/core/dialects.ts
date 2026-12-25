@@ -17,6 +17,8 @@ export type DialectConfig = TokenizerOptions & {
 	close: '>' | ')';
 	/** What separates a field name from its type. */
 	fieldSeparator: 'colon' | 'optionalColon' | 'space';
+	/** Also accept `name:type`, which people write to make old parsers work. */
+	acceptsColon: boolean;
 	unnamedFields: boolean;
 	namedUnionMembers: boolean;
 	/** Arrays are written as a suffix, as in `INTEGER[]`. */
@@ -40,6 +42,7 @@ const HIVE: DialectConfig = {
 	open: '<',
 	close: '>',
 	fieldSeparator: 'colon',
+	acceptsColon: true,
 	unnamedFields: false,
 	namedUnionMembers: false,
 	arraySuffix: false,
@@ -76,6 +79,7 @@ const DIALECTS: Record<Dialect, DialectConfig> = {
 		...HIVE,
 		keywords: keywords({ array: 'array', struct: 'struct' }),
 		fieldSeparator: 'space',
+		acceptsColon: false,
 		unnamedFields: true,
 		comments: false,
 		notNull: true,
@@ -83,6 +87,7 @@ const DIALECTS: Record<Dialect, DialectConfig> = {
 	},
 	duckdb: {
 		...TRINO,
+		acceptsColon: false,
 		keywords: keywords({ map: 'map', struct: 'struct', union: 'union' }),
 		unnamedFields: false,
 		namedUnionMembers: true,
@@ -92,6 +97,7 @@ const DIALECTS: Record<Dialect, DialectConfig> = {
 	},
 	clickhouse: {
 		...TRINO,
+		acceptsColon: false,
 		keywords: keywords({
 			array: 'array',
 			map: 'map',

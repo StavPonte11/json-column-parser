@@ -229,7 +229,10 @@ class Parser {
 			return false;
 		}
 		const next = this.index + (this.matchMultiWordType()?.length ?? 1);
-		const { kind } = this.tokens[next];
+		const { kind, text } = this.tokens[next];
+		if (kind === 'symbol' && text === ':' && this.dialect.acceptsColon) {
+			return false;
+		}
 		const nextOffset = next - this.index;
 		return (
 			(kind !== 'word' && kind !== 'quotedName') ||
@@ -238,7 +241,7 @@ class Parser {
 	}
 
 	private parseFieldName(): string {
-		const { fieldSeparator } = this.dialect;
+		const { fieldSeparator, acceptsColon } = this.dialect;
 		const first = this.current;
 		let end = this.index + 1;
 
@@ -258,7 +261,7 @@ class Parser {
 		}
 		this.index = end;
 
-		if (fieldSeparator !== 'space' && this.isSymbol(':')) {
+		if (acceptsColon && this.isSymbol(':')) {
 			this.index++;
 		} else if (fieldSeparator === 'colon') {
 			this.fail('":"');

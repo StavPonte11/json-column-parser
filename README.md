@@ -59,3 +59,42 @@ console.dir((parsed[0].colType as types.JSONArray)[0]);
 }
 ```
 
+## Typed parser
+
+`parseType` is a newer parser that handles maps, unions, parameterized types such as `decimal(10,2)`, comments, any letter case and whitespace. It supports the `hive` (default) and `spark` dialects.
+
+```js
+import { parseType, safeParseType, toJson } from "json-column-parser";
+
+const type = parseType("struct<id:bigint, prices:map<string,decimal(10,2)>>");
+
+type.fields[0];
+// { name: 'id', type: { kind: 'primitive', name: 'bigint', params: [] } }
+
+toJson(type);
+// { id: 'bigint', prices: { '$map': { key: 'string', value: 'decimal(10,2)' } } }
+
+parseType("STRUCT<id BIGINT NOT NULL COMMENT 'key'>", { dialect: "spark" });
+```
+
+Malformed input throws a `TypeParseError` with `position`, `expected` and `found`. Use `safeParseType` to get the error as a value instead:
+
+```js
+const result = safeParseType("struct<a:int>>");
+
+if (!result.ok) {
+  console.log(result.error.message);
+  // Expected end of input but found ">" at position 13
+}
+```
+
+`toJson` throws if a struct has duplicate field names, because a JavaScript object can't hold both. The tree from `parseType` keeps every field in its original order.
+
+### Limitations of `parser.parseColumns` and `parser.parseColumnType`
+
+Their output stays the same in all 2.x versions, including these known problems. Use `parseType` to avoid them.
+
+- Maps, and structs containing types such as `decimal(10,2)`, aren't parsed correctly. An array of maps gives wrong output without an error.
+- Uppercase keywords aren't recognized, and spaces end up in field names and types.
+- Duplicate field names are dropped.
+- Malformed types are returned unchanged, without an error.

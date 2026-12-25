@@ -15,8 +15,8 @@ export const CLOSE_DELIMITERS_MAP = {
 
 export const SUPPORTED_TYPES: SupportedType = {
 	[DataSources.Hive]: ['array', 'struct'],
-	[DataSources.Presto]: ['array', 'row'],
-	[DataSources.Default]: ['array', 'struct']
+	// DataSources.Default is an alias of Hive, so it needs no entry of its own.
+	[DataSources.Presto]: ['array', 'row']
 };
 
 export const LIST_LIKE_TYPES = ['array'] as const;

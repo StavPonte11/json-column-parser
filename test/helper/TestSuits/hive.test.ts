@@ -298,7 +298,9 @@ describe('Hive parse column type', () => {
 	describe('Invalid', () => {
 		it('should make no changes1', () => {
 			const response = parseColumnType(hiveColumnsToTest.invalid1);
-			expect(handleComplicatedColumnType).toThrowError();
+			expect(() =>
+				handleComplicatedColumnType(hiveColumnsToTest.invalid1)
+			).toThrow(SyntaxError);
 			expect(response).toEqual(
 				hiveColumnsToTest.invalid1
 			);
@@ -306,7 +308,9 @@ describe('Hive parse column type', () => {
 
 		it('should make no changes2', () => {
 			const response = parseColumnType(hiveColumnsToTest.invalid2);
-			expect(handleComplicatedColumnType).toThrowError();
+			expect(() =>
+				handleComplicatedColumnType(hiveColumnsToTest.invalid2)
+			).toThrow(SyntaxError);
 			expect(response).toEqual(
 				hiveColumnsToTest.invalid2
 			);
@@ -314,7 +318,9 @@ describe('Hive parse column type', () => {
 
 		it('should make no changes3', () => {
 			const response = parseColumnType(hiveColumnsToTest.invalid3);
-			expect(handleComplicatedColumnType).toThrowError();
+			expect(() =>
+				handleComplicatedColumnType(hiveColumnsToTest.invalid3)
+			).toThrow(SyntaxError);
 			expect(response).toEqual(
 				hiveColumnsToTest.invalid3
 			);

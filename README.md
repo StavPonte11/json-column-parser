@@ -90,6 +90,14 @@ if (!result.ok) {
 
 `toJson` throws if a struct has duplicate field names, because a JavaScript object can't hold both. The tree from `parseType` keeps every field in its original order.
 
+## Playground
+
+[Open the playground](https://stavponte11.github.io/json-column-parser/) to explore, compare and convert types in the browser. Your types aren't sent to a server.
+
+![A nested type shown as layers, with the path and query of the selected field](docs/playground.png)
+
+To run it locally, use `npm run site`.
+
 ## Command line
 
 ```shell

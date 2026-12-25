@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Explore, compare and convert nested column types from Hive, Spark, Trino, BigQuery, DuckDB and ClickHouse.">
+<title>Nested column types: explore, compare, convert</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233046c5'/%3E%3Crect x='7' y='7' width='25' height='18' rx='4' fill='%2393aef7'/%3E%3Crect x='14' y='12' width='18' height='8' rx='3' fill='%23ffd35c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>See inside nested column types</h1>
+    <p>Your types stay in this browser. The page can’t send them anywhere.</p>
+  </div>
+  <a href="https://github.com/StavPonte11/json-column-parser">json-column-parser on GitHub</a>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div class="tabs" role="tablist" aria-label="What to do">
+      <button role="tab" id="tab-explore" data-view="explore" aria-controls="result">Explore</button>
+      <button role="tab" id="tab-compare" data-view="compare" aria-controls="result">Compare</button>
+      <button role="tab" id="tab-convert" data-view="convert" aria-controls="result">Convert</button>
+    </div>
+    <label>Written in
+      <select id="from">
+        <option value="hive">Hive</option>
+        <option value="spark">Spark or Delta</option>
+        <option value="trino">Trino or Presto</option>
+        <option value="bigquery">BigQuery</option>
+        <option value="duckdb">DuckDB</option>
+        <option value="clickhouse">ClickHouse</option>
+        <option value="avro">Avro</option>
+        <option value="json-schema">JSON Schema</option>
+      </select>
+    </label>
+    <label id="to-label">Convert to
+      <select id="to">
+        <option value="hive">Hive</option>
+        <option value="spark">Spark or Delta</option>
+        <option value="trino">Trino or Presto</option>
+        <option value="bigquery">BigQuery</option>
+        <option value="duckdb">DuckDB</option>
+        <option value="clickhouse">ClickHouse</option>
+        <option value="typescript">TypeScript</option>
+        <option value="zod">Zod</option>
+        <option value="json-schema">JSON Schema</option>
+        <option value="avro">Avro</option>
+      </select>
+    </label>
+    <button id="share" class="action">Copy link</button>
+  </div>
+
+  <div class="workspace">
+    <section class="inputs" aria-label="Types">
+      <div class="input">
+        <label for="type" id="type-label">Column type</label>
+        <textarea id="type" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div class="problem" id="type-problem" role="alert" hidden></div>
+      </div>
+      <div class="input" id="after-input">
+        <label for="after">New version</label>
+        <textarea id="after" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div class="problem" id="after-problem" role="alert" hidden></div>
+      </div>
+    </section>
+    <section id="result" role="tabpanel" tabindex="-1"></section>
+  </div>
+</main>
+<div id="status" role="status" aria-live="polite"></div>
+<noscript>This page needs JavaScript to read column types.</noscript>
+<script src="main.js" type="module"></script>
+</body>
+</html>

@@ -13,7 +13,9 @@
     "lint:fix": "eslint --fix . --ext .ts,.js --ignore-path .gitignore",
     "prepare": "npm run build",
     "prepublishOnly": "npm run test:lint && npm test",
-    "test:pack": "node scripts/smoke-pack.mjs"
+    "test:pack": "node scripts/smoke-pack.mjs",
+    "site": "node scripts/build-site.mjs --serve",
+    "site:build": "tsc -p site && node scripts/build-site.mjs"
   },
   "repository": {
     "type": "git",
@@ -51,6 +53,7 @@
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "avsc": "^5.7.9",
+    "esbuild": "^0.28.2",
     "eslint": "^8.57.1",
     "jest": "~30.4.2",
     "typescript": "^5.9.3",

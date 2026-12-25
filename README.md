@@ -295,6 +295,8 @@ mock(parseType("struct<id:int,name:string,city:string,tags:array<string>>"), {
 // ]
 ```
 
+64-bit integers and decimals are strings by default, as in the generated TypeScript and Zod code. For rows that match `toJsonSchema`, pass `bigint: "number"` and `decimal: "number"`.
+
 Use `nullRate`, `arrayLength` and `overrides` to control the values:
 
 ```js

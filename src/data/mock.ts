@@ -38,7 +38,8 @@ const COUNTRIES = ['IL', 'PT', 'JP', 'KE', 'CA', 'PE'];
 
 /** Choose text that suits the field name. */
 const realisticText = (path: string, random: Random): string => {
-	const name = path.toLowerCase();
+	// The last name in the path, so that lists use the name of their field.
+	const [name] = path.toLowerCase().match(/[^.|]*$/) ?? [''];
 	if (/e_?mail/.test(name)) {
 		return `${random.pick(PEOPLE).toLowerCase()}${random.integer(1, 99)}@example.com`;
 	}
@@ -196,7 +197,7 @@ class Mocker {
 			// Eight hexadecimal digits are also valid Base64.
 			return this.createUuid().slice(0, 8);
 		case 'enum': {
-			const values = enumValues(type);
+			const values = enumValues(type, dialect);
 			return values.length ? random.pick(values) : random.pick(WORDS);
 		}
 		case 'json':

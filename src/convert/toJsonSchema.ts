@@ -96,7 +96,7 @@ export const toJsonSchema = (
 		case 'binary':
 			return { type: 'string', contentEncoding: 'base64' };
 		case 'enum':
-			return { type: 'string', enum: enumValues(type) };
+			return { type: 'string', enum: enumValues(type, dialect) };
 		case 'time':
 		case 'timestamp':
 			// The standard formats require a time zone.
@@ -139,11 +139,12 @@ export const toJsonSchema = (
 			};
 		}
 		const names = fields.map(({ name = '' }) => name);
-		const duplicate = names.find(
-			(name: string, index: number) => names.indexOf(name) !== index
-		);
-		if (duplicate !== undefined) {
-			throw new Error(`Duplicate field name "${duplicate}" is not supported`);
+		const unique = new Set<string>();
+		for (const name of names) {
+			if (unique.has(name)) {
+				throw new Error(`Duplicate field name "${name}" is not supported`);
+			}
+			unique.add(name);
 		}
 		const required = fields.filter(isRequired).map(({ name }) => name);
 		return {

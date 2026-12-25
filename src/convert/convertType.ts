@@ -62,13 +62,23 @@ class Converter {
 		case 'map':
 			return this.convertMap(type.key, type.value, path);
 		case 'struct':
-			return {
-				kind: 'struct',
-				fields: this.convertFields(type.fields, path, 'field')
-			};
+			return !type.fields.length && !['hive', 'spark'].includes(this.to)
+				? this.convertEmptyStruct(path, nullable)
+				: {
+					kind: 'struct',
+					fields: this.convertFields(type.fields, path, 'field')
+				};
 		case 'union':
 			return this.convertUnion(type.members, path);
 		}
+	}
+
+	private convertEmptyStruct(path: string, nullable: boolean): TypeNode {
+		this.warn(path, `${this.to} has no empty structs, so any JSON is allowed`);
+		return {
+			...this.primitive(this.nameOf('json') as string),
+			...(this.to === 'clickhouse' && nullable ? { nullable: true } : {})
+		};
 	}
 
 	private convertArray(
@@ -155,14 +165,22 @@ class Converter {
 				this.warn(fieldPath, 'unnamed, so it was given this name');
 			}
 
-			const required = field.nullable === false;
+			// ClickHouse marks the nullable fields instead of the required ones.
+			const required =
+				field.nullable === false ||
+				(this.from === 'clickhouse' && !field.type.nullable);
 			const converted: Field = {
 				...(name === undefined ? {} : { name }),
 				type: this.convert(field.type, fieldPath, !required)
 			};
 			if (required && ['spark', 'bigquery'].includes(this.to)) {
 				converted.nullable = false;
-			} else if (required && this.to !== 'clickhouse') {
+			} else if (
+				required &&
+				this.to !== 'clickhouse' &&
+				// ClickHouse arrays, maps and tuples can't be nullable anyway.
+				(field.nullable === false || field.type.kind === 'primitive')
+			) {
 				this.warn(fieldPath, 'NOT NULL is lost');
 			}
 			if (field.comment !== undefined) {

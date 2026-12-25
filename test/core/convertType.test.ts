@@ -1,4 +1,4 @@
-import { convertType, Dialect } from '../../src/index';
+import { convertType, Dialect, parseType } from '../../src/index';
 
 describe('convertType', () => {
 	it.each<[Dialect, Dialect, string, string]>([
@@ -12,7 +12,7 @@ describe('convertType', () => {
 		['hive', 'trino', 'decimal', 'decimal(10,0)'],
 		['hive', 'bigquery', 'decimal(38,20)', 'BIGNUMERIC(38,20)'],
 		['duckdb', 'clickhouse', 'STRUCT(a INT8, b VARCHAR[])', 'Tuple(a Nullable(Int64), b Array(Nullable(String)))'],
-		['clickhouse', 'duckdb', 'Tuple(a Int8, b Array(Nullable(String)))', 'STRUCT(a TINYINT, b VARCHAR[])'],
+		['clickhouse', 'duckdb', 'Tuple(a Nullable(Int8), b Array(Nullable(String)))', 'STRUCT(a TINYINT, b VARCHAR[])'],
 		['clickhouse', 'spark', 'Map(String, Int32)', 'map<string,int>'],
 		['trino', 'clickhouse', 'map(varchar, bigint)', 'Map(String, Nullable(Int64))']
 	])('%s to %s: %s', (from, to, input, text) => {
@@ -54,4 +54,27 @@ describe('convertType', () => {
 			convertType('uniontype<int,string>', { from: 'hive', to: 'duckdb' }).text
 		).toBe('UNION(member1 INTEGER, member2 VARCHAR)');
 	});
+});
+
+describe('convertType, found in review', () => {
+	it('treats ClickHouse fields that are not Nullable as required', () => {
+		const input = 'Tuple(a Int32, b Nullable(Int32), c Array(Int32))';
+		expect(convertType(input, { from: 'clickhouse', to: 'spark' })).toMatchObject({
+			text: 'struct<a:int not null,b:int,c:array<int> not null>',
+			warnings: []
+		});
+		expect(convertType(input, { from: 'clickhouse', to: 'trino' }).warnings).toEqual([
+			'a: NOT NULL is lost'
+		]);
+	});
+
+	it.each(['trino', 'bigquery', 'duckdb', 'clickhouse'] as const)(
+		'writes an empty struct as JSON in %s, which has no empty structs',
+		to => {
+			const { text, warnings } = convertType('struct<a:struct<>>', { from: 'hive', to });
+			expect(text.toLowerCase()).toContain('json');
+			expect(parseType(text, { dialect: to }).kind).toBe('struct');
+			expect(warnings).toHaveLength(1);
+		}
+	);
 });

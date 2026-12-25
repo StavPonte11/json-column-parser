@@ -24,7 +24,7 @@ const writeObject = (properties: Array<Property>, indent: string): string => {
 };
 
 const EMITTER: Emitter = {
-	primitive: (name, type, { bigint = 'string', decimal = 'string' }) => {
+	primitive: (name, type, { dialect, bigint = 'string', decimal = 'string' }) => {
 		if (LARGE_INTEGERS.includes(name)) {
 			return bigint;
 		}
@@ -35,7 +35,7 @@ const EMITTER: Emitter = {
 		case 'decimal':
 			return decimal;
 		case 'enum':
-			return enumValues(type).map(quoteString).join(' | ') || 'string';
+			return enumValues(type, dialect).map(quoteString).join(' | ') || 'string';
 		case 'boolean':
 			return 'boolean';
 		case 'string':

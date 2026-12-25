@@ -285,3 +285,52 @@ describe('schemas that expand to a huge type', () => {
 		expect(() => fromAvro(avro as never)).toThrow('too large');
 	});
 });
+
+describe('schemas, found in review', () => {
+	it('puts the Avro namespace on named types, also inside an array', () => {
+		const { schema } = toAvro(parseType('array<struct<a:int,b:struct<c:int>>>'), {
+			namespace: 'com.x'
+		});
+		expect(schema).not.toHaveProperty('namespace');
+		const text = JSON.stringify(schema);
+		expect(text).toContain('"name":"Schema_item","namespace":"com.x"');
+		// Records inside another record inherit it.
+		expect(text.match(/namespace/g)).toHaveLength(1);
+	});
+
+	const read = (schema: object) => {
+		const { type, warnings } = fromJsonSchema(schema as never);
+		return [formatType(type), warnings.length];
+	};
+
+	it.each<[string, object, string, number]>([
+		['tuples from older drafts', { type: 'object', properties: { p: { type: 'array', items: [{ type: 'string' }] } } }, 'struct<p:string>', 2],
+		['objects without a type', { properties: { p: { type: 'string' } } }, 'struct<p:string>', 0],
+		['properties that are never allowed', { type: 'object', properties: { p: false, q: { type: 'string' } } }, 'struct<q:string>', 0]
+	])('reads %s', (_name, schema, text, warnings) => {
+		expect(read(schema)).toEqual([text, warnings]);
+	});
+
+	it('explains that named anchors are not supported', () => {
+		expect(() => read({ properties: { p: { $ref: '#addr' } } })).toThrow('Cannot find #addr');
+	});
+
+	it('refuses types that are too deep to be parsed again', () => {
+		let avro: unknown = 'int';
+		let json: object = { type: 'string' };
+		for (let depth = 0; depth < 5000; depth++) {
+			avro = { type: 'array', items: avro };
+			json = { type: 'array', items: json };
+		}
+		expect(() => fromAvro(avro as never)).toThrow('256 nested');
+		expect(() => fromJsonSchema(json as never)).toThrow('256 nested');
+	});
+
+	it('handles very wide structs quickly', () => {
+		const names = Array.from({ length: 60000 }, (_, i) => `field_${i}:int`);
+		const type = parseType(`struct<${names.join(',')}>`);
+		const start = Date.now();
+		toJsonSchema(type);
+		expect(Date.now() - start).toBeLessThan(1500);
+	});
+});

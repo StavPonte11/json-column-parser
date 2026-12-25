@@ -36,7 +36,12 @@ class AvroWriter {
 	readonly warnings: Array<string> = [];
 	private readonly typeNames = new Set<string>();
 
-	constructor(private readonly dialect: Dialect) {}
+	private isInsideRecord = false;
+
+	constructor(
+		private readonly dialect: Dialect,
+		private readonly namespace: string | undefined
+	) {}
 
 	write(type: TypeNode, path: string, name: string): AvroSchema {
 		switch (type.kind) {
@@ -123,10 +128,14 @@ class AvroWriter {
 			fields.map(field => field.name ?? '').filter(n => VALID_NAME.test(n))
 		);
 		const seen = new Set<string>();
+		const namespace = this.namespaceAttribute();
+		const wasInsideRecord = this.isInsideRecord;
+		this.isInsideRecord = true;
 
-		return {
+		const schema = {
 			type: 'record',
 			name: recordName,
+			...namespace,
 			fields: fields.map((field: Field, index: number) => {
 				const original = field.name ?? `field${index + 1}`;
 				const currentPath = fieldPath(path, field, index);
@@ -156,6 +165,15 @@ class AvroWriter {
 				};
 			})
 		};
+		this.isInsideRecord = wasInsideRecord;
+		return schema;
+	}
+
+	/** Named types inside a record inherit its namespace. */
+	private namespaceAttribute(): { namespace?: string } {
+		return this.namespace && !this.isInsideRecord
+			? { namespace: this.namespace }
+			: {};
 	}
 
 	private writeUnion(
@@ -240,7 +258,7 @@ class AvroWriter {
 		case 'timestamptz':
 			return this.writeTime(common.name, common.precision ?? 6, path);
 		case 'enum': {
-			const symbols = enumValues(type);
+			const symbols = enumValues(type, this.dialect);
 			if (!symbols.length || !symbols.every(value => VALID_NAME.test(value))) {
 				this.warn(path, `enum becomes a string, ${NAME_RULE}`);
 				return 'string';
@@ -248,6 +266,7 @@ class AvroWriter {
 			return {
 				type: 'enum',
 				name: makeUnique(name, this.typeNames),
+				...this.namespaceAttribute(),
 				symbols
 			};
 		}
@@ -298,12 +317,7 @@ export const toAvro = (
 	if (!VALID_NAME.test(name)) {
 		throw new Error(`"${name}" is not a valid Avro name`);
 	}
-	const writer = new AvroWriter(dialect);
+	const writer = new AvroWriter(dialect, namespace);
 	const schema = writer.write(type, '', name);
-	const hasNamespace =
-		namespace && typeof schema === 'object' && !Array.isArray(schema);
-	return {
-		schema: hasNamespace ? { ...schema, namespace } : schema,
-		warnings: writer.warnings
-	};
+	return { schema, warnings: writer.warnings };
 };

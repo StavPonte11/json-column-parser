@@ -14,6 +14,7 @@ class Shape {
 	/** Kinds in order of appearance, without null. */
 	private readonly kinds = new Set<string>();
 	private isInteger = true;
+	private fitsBigint = true;
 	private element?: Shape;
 	private readonly fields = new Map<string, Shape>();
 
@@ -22,6 +23,12 @@ class Shape {
 			throw new Error(`Samples may have at most ${MAX_DEPTH} nested levels`);
 		}
 		if (value === null || value === undefined) {
+			return;
+		}
+		// JSON.stringify calls this method too, for example to write dates as text.
+		const { toJSON } = value as { toJSON?: unknown };
+		if (typeof value === 'object' && typeof toJSON === 'function') {
+			this.add(toJSON.call(value), path, depth + 1);
 			return;
 		}
 		if (Array.isArray(value)) {
@@ -52,6 +59,7 @@ class Shape {
 			break;
 		case 'bigint':
 			this.kinds.add('number');
+			this.fitsBigint &&= BigInt.asIntN(64, value) === value;
 			break;
 		case 'string':
 		case 'boolean':
@@ -92,7 +100,10 @@ class Shape {
 				)
 			};
 		case 'number':
-			return primitive(this.isInteger ? 'bigint' : 'double');
+			if (!this.isInteger) {
+				return primitive('double');
+			}
+			return primitive(this.fitsBigint ? 'bigint' : 'hugeint');
 		case 'boolean':
 			return primitive('boolean');
 		default:

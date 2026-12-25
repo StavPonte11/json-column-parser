@@ -1,14 +1,8 @@
-import { importAny } from '../src/convert/importAny';
-import { convertTree } from '../src/convert/convertType';
-import { toAvro } from '../src/convert/toAvro';
-import { toJsonSchema } from '../src/convert/toJsonSchema';
-import { toTypeScript } from '../src/convert/toTypeScript';
-import { toZod } from '../src/convert/toZod';
+import { importAny, InputFormat } from '../src/convert/importAny';
 import { TypeParseError } from '../src/core/errors';
-import { formatType } from '../src/core/formatType';
-import { Dialect, TypeNode } from '../src/core/types';
 import { unnestSql } from '../src/query/unnestSql';
 import { diff, SchemaChange } from '../src/schema/diff';
+import { convertTo, detectFormat, Loaded, switchFormat } from './formats';
 import { fromHash, State, Target, toHash, View, VIEWS } from './state';
 import { buildTree, countItems, filterTree, TreeItem } from './tree';
 
@@ -79,6 +73,9 @@ const codeBlock = (text: string, name: string): HTMLElement =>
 		button({ class: 'action' }, () => copy(text, name), 'Copy')
 	);
 
+const formatName = (format: InputFormat): string =>
+	fromSelect.querySelector(`option[value="${format}"]`)?.textContent ?? format;
+
 const showProblem = (
 	input: HTMLTextAreaElement,
 	error: Error | undefined
@@ -88,6 +85,15 @@ const showProblem = (
 	box.hidden = !error;
 	input.toggleAttribute('aria-invalid', !!error);
 	if (!error) {
+		return;
+	}
+	const format = detectFormat(input.value, state.from);
+	if (format) {
+		const name = formatName(format);
+		box.append(
+			`This looks like ${name}, not ${formatName(state.from)}. `,
+			button({}, () => changeFormat(format), `Read it as ${name}`)
+		);
 		return;
 	}
 	if (!(error instanceof TypeParseError)) {
@@ -116,8 +122,6 @@ const showProblem = (
 		)
 	);
 };
-
-type Loaded = { type: TypeNode; dialect: Dialect; warnings: Array<string> };
 
 const load = (input: HTMLTextAreaElement): Loaded | undefined => {
 	if (!input.value.trim()) {
@@ -353,39 +357,10 @@ const renderCompare = (before: Loaded, after: Loaded): void => {
 	);
 };
 
-const convert = (
-	{ type, dialect, warnings }: Loaded,
-	to: Target
-): { text: string; warnings: Array<string> } => {
-	const options = { dialect };
-	const json = ({ schema, warnings: more }: { schema: unknown; warnings: Array<string> }) => ({
-		text: JSON.stringify(schema, null, 2),
-		warnings: [...warnings, ...more]
-	});
-	switch (to) {
-	case 'typescript':
-		return { text: toTypeScript(type, options), warnings };
-	case 'zod':
-		return { text: toZod(type, options), warnings };
-	case 'avro':
-		return json(toAvro(type, options));
-	case 'json-schema':
-		return json(toJsonSchema(type, options));
-	default: {
-		const converted =
-			to === dialect ? { type, warnings: [] } : convertTree(type, dialect, to);
-		return {
-			text: formatType(converted.type, { dialect: to, pretty: true }),
-			warnings: [...warnings, ...converted.warnings]
-		};
-	}
-	}
-};
-
 const renderConvert = (loaded: Loaded): void => {
 	const name = toSelect.selectedOptions[0].text;
 	try {
-		const { text, warnings } = convert(loaded, state.to);
+		const { text, warnings } = convertTo(loaded, state.to);
 		result.replaceChildren(
 			element(
 				'div',
@@ -479,11 +454,54 @@ for (const input of [typeInput, afterInput]) {
 		}, 150);
 	});
 }
-fromSelect.addEventListener('change', () => {
-	state = { ...state, from: fromSelect.value as State['from'] };
+/** Where a rewritten text came from, so that switching again loses nothing. */
+const origins = new Map<
+	HTMLTextAreaElement,
+	{ text: string; format: InputFormat; rewritten: string }
+>();
+
+const changeFormat = (format: InputFormat): void => {
+	let rewritten = false;
+	const lost = new Set<string>();
+	for (const input of [typeInput, afterInput]) {
+		const saved = origins.get(input);
+		const origin =
+			saved?.rewritten === input.value
+				? saved
+				: { text: input.value, format: state.from };
+		const { text, warnings } = switchFormat(origin.text, origin.format, format);
+		if (text === origin.text) {
+			origins.delete(input);
+		} else {
+			origins.set(input, { ...origin, rewritten: text });
+		}
+		// The second text is visible only in the comparison.
+		if (input === typeInput || state.view === 'compare') {
+			rewritten = rewritten || text !== input.value;
+			warnings.forEach((warning: string) => lost.add(warning));
+		}
+		input.value = text;
+	}
+	state = {
+		...state,
+		from: format,
+		type: typeInput.value,
+		after: afterInput.value
+	};
+	fromSelect.value = format;
 	resetTree();
 	render();
-});
+	if (rewritten) {
+		announce(
+			`Rewrote the type for ${formatName(format)}` +
+				(lost.size ? `. ${[...lost][0]}` : '') +
+				(lost.size > 1 ? `, and ${lost.size - 1} more differences` : '')
+		);
+	}
+};
+fromSelect.addEventListener('change', () =>
+	changeFormat(fromSelect.value as InputFormat)
+);
 toSelect.addEventListener('change', () => {
 	state = { ...state, to: toSelect.value as Target };
 	render();

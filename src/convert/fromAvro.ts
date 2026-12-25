@@ -1,6 +1,7 @@
 import { Field, TypeNode } from '../core/types';
 import { childPath, fieldPath, memberPath, withPath } from '../schema/path';
 import {
+	createGuard,
 	enumType,
 	finishImport,
 	ImportOptions,
@@ -40,7 +41,17 @@ class AvroImporter {
 	/** Named types by full name. Undefined while a type is still being read. */
 	private readonly named = new Map<string, TypeNode | undefined>();
 
+	private readonly guard = createGuard();
+
 	read(schema: unknown, path: string, namespace: string): Imported {
+		return this.guard(() => this.readSchema(schema, path, namespace));
+	}
+
+	private readSchema(
+		schema: unknown,
+		path: string,
+		namespace: string
+	): Imported {
 		if (Array.isArray(schema)) {
 			return this.readUnion(schema, path, namespace);
 		}

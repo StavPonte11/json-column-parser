@@ -148,3 +148,11 @@ describe('unnestSql on a real DuckDB', () => {
 		expect(rows.filter(([value]) => value === null)).toHaveLength(2);
 	});
 });
+
+it('writes queries for very wide rows quickly', () => {
+	const fields = Array.from({ length: 60000 }, (_, i) => `field_${i} integer`);
+	const type = parseType(`array(row(${fields.join(',')}))`, { dialect: 'trino' });
+	const start = Date.now();
+	unnestSql(type, '[].field_5', { dialect: 'trino', table: 't', column: 'c' });
+	expect(Date.now() - start).toBeLessThan(1500);
+});

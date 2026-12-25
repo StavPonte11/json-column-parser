@@ -128,3 +128,29 @@ describe('parseValue', () => {
 		expect(Date.now() - start).toBeLessThan(5000);
 	});
 });
+
+describe('dates and times, found in review', () => {
+	it.each([
+		['2024-01-02', 'date'],
+		['-0044-03-15', 'date'],
+		['2024-01-02 03:04:05.678', 'timestamp'],
+		['2024-01-02 03:04:05.678 UTC', 'timestamp with local time zone']
+	])('reads %s as %s', (text, type) => {
+		expect(parseValue(text, type)).toEqual({ value: text, ambiguous: false });
+	});
+
+	it.each([
+		['hello', 'date'],
+		['2024-01-02 03:04:05', 'date'],
+		['5', 'timestamp']
+	])('does not read %s as %s', (text, type) => {
+		expect(() => parseValue(text, type)).toThrow('does not match');
+	});
+
+	it('uses dates to find where text ends', () => {
+		expect(parseValue('{a, b, 2024-01-02}', parseType('row(varchar, date)', { dialect: 'trino' }), { dialect: 'trino' })).toEqual({
+			value: ['a, b', '2024-01-02'],
+			ambiguous: false
+		});
+	});
+});

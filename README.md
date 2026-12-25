@@ -165,6 +165,37 @@ diff(before, after, {
 
 Pass `dialect` to `flatten` and `diff` if the types aren't Hive types.
 
+## Generate TypeScript types and Zod schemas
+
+```js
+import { parseType, toTypeScript, toZod } from "json-column-parser";
+
+const type = parseType("struct<id:bigint,tags:array<string>>");
+
+toTypeScript(type, { name: "Item" });
+// export interface Item {
+//   id: string | null;
+//   tags: Array<string | null> | null;
+// }
+
+toZod(type, { name: "Item" });
+// import { z } from 'zod';
+//
+// export const Item = z.object({
+//   id: z.string().regex(/^-?\d+$/).nullable(),
+//   tags: z.array(z.string().nullable()).nullable(),
+// });
+```
+
+Both describe values in JSON form. These options control the output:
+
+- `bigint`: `"string"` (default), `"number"` or `"bigint"`. A JavaScript `number` can't hold every 64-bit integer.
+- `decimal`: `"string"` (default) or `"number"`.
+- `nullable`: set to `false` to leave out `null` everywhere.
+- `dialect`: the dialect of the type. Defaults to `"hive"`.
+
+The Zod output needs Zod 4.
+
 ### Limitations of `parser.parseColumns` and `parser.parseColumnType`
 
 Their output stays the same in all 2.x versions, including these known problems. Use `parseType` to avoid them.

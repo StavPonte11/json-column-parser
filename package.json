@@ -1,7 +1,7 @@
 {
   "name": "json-column-parser",
   "version": "2.0.0",
-  "description": "JSON parser for several big data sources formatted columns",
+  "description": "Parse, compare, convert and query nested column types from Hive, Spark, Trino, BigQuery, DuckDB and ClickHouse",
   "main": "lib/src/index.js",
   "types": "lib/src/index.d.ts",
   "scripts": {
@@ -32,8 +32,21 @@
     "presto",
     "trino",
     "delta",
-    "atlas",
-    "amundsen"
+    "amundsen",
+    "spark",
+    "databricks",
+    "athena",
+    "bigquery",
+    "duckdb",
+    "clickhouse",
+    "avro",
+    "json-schema",
+    "zod",
+    "typescript",
+    "schema",
+    "struct",
+    "unnest",
+    "cli"
   ],
   "author": "Stav Ponte",
   "license": "MIT",

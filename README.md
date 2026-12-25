@@ -1,67 +1,71 @@
 ![npm](https://img.shields.io/npm/v/json-column-parser) ![npm](https://img.shields.io/npm/dw/json-column-parser) ![GitHub](https://img.shields.io/github/license/StavPonte11/json-column-parser) ![npm bundle size](https://img.shields.io/bundlephobia/minzip/json-column-parser)
 
 # json-column-parser
-A JSON parser for several big data sources formatted columns.
 
-This package provides the required functionality to process the type of a complex column to a convenient json representation.
+Nested column types are hard to read. This package turns them into something you can use: a tree, a list of fields, a query, code, or a comparison of two versions. It has no runtime dependencies.
 
-### Nested Hive Column Example
+```js
+import { flatten, parseType, toTypeScript, unnestSql } from "json-column-parser";
+
+const type = parseType("array<struct<name:string,grades:array<struct<course:string,points:int>>>>");
+
+flatten(type).map((field) => `${field.path} ${field.type}`);
+// ['[].name string', '[].grades[].course string', '[].grades[].points int']
+
+unnestSql(type, "[].grades[].course", { dialect: "trino", table: "classes", column: "data" });
+// SELECT
+//   e2.course AS course
+// FROM classes AS t
+// CROSS JOIN UNNEST(t.data) AS e1 (name, grades)
+// CROSS JOIN UNNEST(e1.grades) AS e2 (course, points)
 ```
-array<struct<student:struct<name:string,id:string,subjects:array<struct<sub_name:string,sub_id:bigint>>>,supply:struct<
-amount:bigint,product:struct<product_id:string,product_name:string,template:struct<code:string,currency:string>>,color:string>>>
-```
 
-## Quick Start
+[Try it in the playground](https://stavponte11.github.io/json-column-parser/), without installing anything.
 
-### Installation
-Install this component with [NPM](https://www.npmjs.com/package/json-column-parser).
 ```shell
-npm install --save json-column-parser
+npm install json-column-parser
 ```
 
-### Implementation
-```js
-import { parser, types } from "json-column-parser";
+| I want to | Use |
+|---|---|
+| Read a type as a tree | [`parseType`](#parse-a-type) |
+| List nested fields, or compare two versions | [`flatten`, `diff`](#list-fields-and-compare-schemas) |
+| Move a type to another engine | [`convertType`](#format-and-convert-types) |
+| Query a nested field | [`unnestSql`](#write-sql-for-nested-fields) |
+| Get TypeScript, Zod, JSON Schema or Avro | [`toTypeScript`, `toZod`](#generate-typescript-types-and-zod-schemas), [`toJsonSchema`, `toAvro`](#json-schema-and-avro) |
+| Read nested values from query results | [`parseValue`](#read-nested-values-printed-by-an-engine) |
+| Find the type of JSON records, or make test data | [`inferType`, `mock`](#infer-a-type-from-json-or-create-mock-data) |
+| Work in a terminal | [Command line](#command-line) |
+| Catch breaking changes in pull requests | [GitHub Action](#check-pull-requests) |
 
-// Parse one or more columns
-// The nestedColumn used is the one from the example 	above
-const parsed = parser.parseColumns([
-  { name: "test_column", type: nestedColumn, description: "test_description" },
-]);
+## Supported dialects
 
-console.dir(parsed[0].colType);
-console.dir((parsed[0].colType as types.JSONArray)[0]);
-```
+| `dialect` | For | Example |
+|---|---|---|
+| `hive` (default) | Hive, Athena DDL, Glue | `struct<a:int,b:array<string>>` |
+| `spark` | Spark, Delta, Databricks | `struct<a:int not null,b:array<string>>` |
+| `trino` | Trino, Presto, Athena queries | `row(a integer, b array(varchar))` |
+| `bigquery` | BigQuery | `STRUCT<a INT64, b ARRAY<STRING>>` |
+| `duckdb` | DuckDB | `STRUCT(a INTEGER, b VARCHAR[])` |
+| `clickhouse` | ClickHouse | `Tuple(a Int32, b Array(String))` |
 
-### Output
+What each dialect can express:
 
-```js
-[
-  {
-    student: { name: 'string', id: 'string', subjects: [Array] },
-    supply: { amount: 'bigint', product: [Object], color: 'string' }
-  }
-]
-```
+| | `hive` | `spark` | `trino` | `bigquery` | `duckdb` | `clickhouse` |
+|---|---|---|---|---|---|---|
+| Maps | Yes | Yes | Yes | No | Yes | Yes |
+| Unions | Yes | No | No | No | Yes | Yes |
+| Fields without names | No | No | Yes | Yes | No | Yes |
+| Required fields | No | Yes | No | Yes | No | Yes, all that aren't `Nullable` |
+| Field comments | Yes | Yes | No | No | No | No |
 
-```js
-{
-  student: { name: 'string', id: 'string', subjects: [ [Object] ] },
-  supply: {
-    amount: 'bigint',
-    product: {
-      product_id: 'string',
-      product_name: 'string',
-      template: [Object]
-    },
-    color: 'string'
-  }
-}
-```
+Other dialects, such as Snowflake, Redshift and PostgreSQL, aren't supported. [Adding one](CONTRIBUTING.md#add-a-dialect) is a good first contribution.
 
-## Typed parser
+Queries from `unnestSql` run on DuckDB in the test suite, and were checked by hand on Trino, Spark and ClickHouse. They haven't been run on Hive or BigQuery yet.
 
-`parseType` is a newer parser that handles maps, unions, parameterized types such as `decimal(10,2)`, comments, any letter case and whitespace. It supports the `hive` (default), `spark`, `trino`, `bigquery`, `duckdb` and `clickhouse` dialects.
+## Parse a type
+
+`parseType` handles maps, unions, parameterized types such as `decimal(10,2)`, comments, any letter case and whitespace.
 
 ```js
 import { parseType, safeParseType, toJson } from "json-column-parser";
@@ -89,50 +93,6 @@ if (!result.ok) {
 ```
 
 `toJson` throws if a struct has duplicate field names, because a JavaScript object can't hold both. The tree from `parseType` keeps every field in its original order.
-
-## Playground
-
-[Open the playground](https://stavponte11.github.io/json-column-parser/) to explore, compare and convert types in the browser. Your types aren't sent to a server.
-
-![A nested type shown as layers, with the path and query of the selected field](docs/playground.png)
-
-To run it locally, use `npm run site`.
-
-## Command line
-
-```shell
-npx json-column-parser parse 'struct<id:int,tags:array<string>>'
-npx json-column-parser flatten 'struct<id:int,tags:array<string>>'
-npx json-column-parser convert 'struct<id:int>' --to trino
-npx json-column-parser convert --file user.avsc --from avro --to typescript
-npx json-column-parser diff old.txt new.txt
-```
-
-`diff` exits with code 1 if it finds a breaking change, so you can use it in CI. Errors exit with code 2. Add `--json` for output that scripts can read, or `--help` for all options. The command needs Node 18.3 or later.
-
-## Check pull requests
-
-The GitHub Action in this repository compares schema files in a pull request. It comments with the changes, and fails if any of them are breaking.
-
-```yaml
-name: Schemas
-on: pull_request
-
-permissions:
-  contents: read
-  pull-requests: write
-
-jobs:
-  schemas:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: StavPonte11/json-column-parser@main
-        with:
-          files: schemas/**/*.schema
-```
-
-Each file contains one type string, or one Avro or JSON Schema document if you set `from: avro` or `from: json-schema`. Set `fail-on-breaking: false` to only report changes. In pull requests from forks, GitHub doesn't allow the comment, so the report is only in the summary of the run.
 
 ## Format and convert types
 
@@ -335,6 +295,8 @@ mock(parseType("struct<id:int,name:string,city:string,tags:array<string>>"), {
 // ]
 ```
 
+64-bit integers and decimals are strings by default, as in the generated TypeScript and Zod code. For rows that match `toJsonSchema`, pass `bigint: "number"` and `decimal: "number"`.
+
 Use `nullRate`, `arrayLength` and `overrides` to control the values:
 
 ```js
@@ -363,6 +325,95 @@ toPrompt(
 
 The saving comes from leaving fields out. An outline of a whole type is slightly longer than the type string itself.
 
+## Command line
+
+```shell
+npx json-column-parser parse 'struct<id:int,tags:array<string>>'
+npx json-column-parser flatten 'struct<id:int,tags:array<string>>'
+npx json-column-parser convert 'struct<id:int>' --to trino
+npx json-column-parser convert --file user.avsc --from avro --to typescript
+npx json-column-parser diff old.txt new.txt
+```
+
+`diff` exits with code 1 if it finds a breaking change, so you can use it in CI. Errors exit with code 2. Add `--json` for output that scripts can read, or `--help` for all options. The command needs Node 18.3 or later.
+
+## Check pull requests
+
+The GitHub Action in this repository compares schema files in a pull request. It comments with the changes, and fails if any of them are breaking.
+
+```yaml
+name: Schemas
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  schemas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: StavPonte11/json-column-parser@main
+        with:
+          files: schemas/**/*.schema
+```
+
+Each file contains one type string, or one Avro or JSON Schema document if you set `from: avro` or `from: json-schema`. Set `fail-on-breaking: false` to only report changes. In pull requests from forks, GitHub doesn't allow the comment, so the report is only in the summary of the run.
+
+## Playground
+
+[Open the playground](https://stavponte11.github.io/json-column-parser/) to explore, compare and convert types in the browser. Your types aren't sent to a server.
+
+![A nested type shown as layers, with the path and query of the selected field](docs/playground.png)
+
+To run it locally, use `npm run site`.
+
+## The original functions
+
+`parser.parseColumns` and `parser.parseColumnType` are the first version of this package. They keep working, but `parseType` is the better choice for new code.
+
+```js
+import { parser, types } from "json-column-parser";
+
+const nestedColumn =
+  "array<struct<student:struct<name:string,id:string,subjects:array<struct<sub_name:string,sub_id:bigint>>>,supply:struct<amount:bigint,product:struct<product_id:string,product_name:string,template:struct<code:string,currency:string>>,color:string>>>";
+
+// Parse one or more columns
+const parsed = parser.parseColumns([
+  { name: "test_column", type: nestedColumn, description: "test_description" },
+]);
+
+console.dir(parsed[0].colType);
+console.dir((parsed[0].colType as types.JSONArray)[0]);
+```
+
+Output:
+
+```js
+[
+  {
+    student: { name: 'string', id: 'string', subjects: [Array] },
+    supply: { amount: 'bigint', product: [Object], color: 'string' }
+  }
+]
+```
+
+```js
+{
+  student: { name: 'string', id: 'string', subjects: [ [Object] ] },
+  supply: {
+    amount: 'bigint',
+    product: {
+      product_id: 'string',
+      product_name: 'string',
+      template: [Object]
+    },
+    color: 'string'
+  }
+}
+```
+
 ### Limitations of `parser.parseColumns` and `parser.parseColumnType`
 
 Their output stays the same in all 2.x versions, including these known problems. Use `parseType` to avoid them.
@@ -371,3 +422,7 @@ Their output stays the same in all 2.x versions, including these known problems.
 - Uppercase keywords aren't recognized, and spaces end up in field names and types.
 - Duplicate field names are dropped.
 - Malformed types are returned unchanged, without an error.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports are most useful with the exact type string and the engine it came from.

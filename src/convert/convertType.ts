@@ -1,7 +1,7 @@
 import { formatType } from '../core/formatType';
 import { parseType } from '../core/parseType';
 import { Dialect, Field, PrimitiveType, TypeNode } from '../core/types';
-import { fieldPath, memberPath } from '../schema/path';
+import { fieldPath, memberPath, withPath } from '../schema/path';
 import { CommonType, toCommonType } from './commonType';
 import { CommonName, TIMESTAMP_PRECISION, TYPE_NAMES } from './typeNames';
 
@@ -114,7 +114,7 @@ class Converter {
 
 	private convertUnion(members: Array<Field>, path: string): TypeNode {
 		if (!['hive', 'duckdb', 'clickhouse'].includes(this.to)) {
-			throw new Error(at(path, `${this.to} has no union type`));
+			throw new Error(withPath(path, `${this.to} has no union type`));
 		}
 		if (this.to === 'duckdb') {
 			return {
@@ -225,7 +225,10 @@ class Converter {
 		}
 
 		// Enum values are written differently in each dialect.
-		const target = name === 'enum' ? undefined : this.nameOf(name);
+		const target =
+			name === 'enum' && this.from !== this.to
+				? undefined
+				: this.nameOf(name);
 		if (!target) {
 			switch (name) {
 			case 'int8':
@@ -339,12 +342,18 @@ class Converter {
 	}
 
 	private warn(path: string, message: string): void {
-		this.warnings.push(at(path, message));
+		this.warnings.push(withPath(path, message));
 	}
 }
 
-const at = (path: string, message: string): string =>
-	path ? `${path}: ${message}` : message;
+export const convertTree = (
+	type: TypeNode,
+	from: Dialect,
+	to: Dialect
+): { type: TypeNode; warnings: Array<string> } => {
+	const converter = new Converter(from, to);
+	return { type: converter.convert(type), warnings: converter.warnings };
+};
 
 /**
  * Translate a type string from one SQL dialect to another.
@@ -356,12 +365,10 @@ export const convertType = (
 	{ from, to, pretty }: ConvertOptions
 ): ConvertResult => {
 	const source = parseType(input, { dialect: from });
-	const converter = new Converter(from, to);
-	const type = from === to ? source : converter.convert(source);
+	const { type, warnings } =
+		from === to
+			? { type: source, warnings: [] }
+			: convertTree(source, from, to);
 
-	return {
-		text: formatType(type, { dialect: to, pretty }),
-		type,
-		warnings: converter.warnings
-	};
+	return { text: formatType(type, { dialect: to, pretty }), type, warnings };
 };

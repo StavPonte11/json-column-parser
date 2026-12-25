@@ -9,10 +9,12 @@ import { Field, TypeNode } from './types';
  */
 export const toJson = (type: TypeNode): JSONType => {
 	switch (type.kind) {
-	case 'primitive':
-		return type.params.length
-			? `${type.name}(${type.params.join(',')})`
-			: type.name;
+	case 'primitive': {
+		// The precision goes after the first word: timestamp(3) with time zone.
+		const [first, ...rest] = type.name.split(' ');
+		const params = type.params.length ? `(${type.params.join(',')})` : '';
+		return [first + params, ...rest].join(' ');
+	}
 	case 'array':
 		return [toJson(type.element)];
 	case 'map':

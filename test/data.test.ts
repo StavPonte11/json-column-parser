@@ -209,3 +209,36 @@ describe('toPrompt', () => {
 		expect(lines).toHaveLength(fields.length);
 	});
 });
+
+describe('data, found in review', () => {
+	const infer = (samples: Array<unknown>, dialect: Dialect = 'hive') => {
+		const { type, warnings } = inferType(samples, { dialect });
+		return [formatType(type, { dialect }), warnings.length];
+	};
+
+	it('reads objects such as dates the way JSON.stringify writes them', () => {
+		expect(infer([{ at: new Date(0), n: 1 }])).toEqual(['struct<at:string,n:bigint>', 0]);
+		expect(infer([{ at: new Date(NaN) }, { at: new Date(0) }])).toEqual(['struct<at:string>', 0]);
+	});
+
+	it('writes empty objects as a type that Trino can read', () => {
+		expect(infer([{ a: {} }], 'trino')).toEqual(['row(a json)', 1]);
+	});
+
+	it('does not put integers into a bigint that are too large for it', () => {
+		const max = BigInt(2) ** BigInt(63) - BigInt(1);
+		expect(infer([max])).toEqual(['bigint', 0]);
+		expect(infer([max + BigInt(1)])[0]).toBe('decimal(38,0)');
+		expect(infer([-max - BigInt(2)])[0]).toBe('decimal(38,0)');
+	});
+
+	it('chooses mock text by the name of the field, not of its parents', () => {
+		const type = parseType('struct<email_settings:struct<theme:string>,emails:array<string>>');
+		const [row] = mock(type, { rows: 1, nullRate: 0, arrayLength: [1, 1] }) as Array<{
+			email_settings: { theme: string };
+			emails: Array<string>;
+		}>;
+		expect(row.email_settings.theme).not.toContain('@');
+		expect(row.emails[0]).toContain('@');
+	});
+});

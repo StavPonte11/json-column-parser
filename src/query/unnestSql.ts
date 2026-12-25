@@ -268,12 +268,15 @@ class QueryBuilder {
 
 /** Column names for the fields of an unnested Trino row. */
 const columnNames = (fields: Array<Field>): Array<string> => {
-	const names = fields.map(({ name }) => name?.toLowerCase());
-	return fields.map(({ name }, index: number) =>
-		name && names.indexOf(name.toLowerCase()) === index
-			? name
-			: `field${index + 1}`
-	);
+	const taken = new Set<string>();
+	return fields.map(({ name }, index: number) => {
+		const key = name?.toLowerCase();
+		if (!name || !key || taken.has(key)) {
+			return `field${index + 1}`;
+		}
+		taken.add(key);
+		return name;
+	});
 };
 
 const quoteText = (text: string): string =>

@@ -14,7 +14,7 @@ export type ImportResult = {
 };
 
 // Importers build a DuckDB type first, because DuckDB has a type for every case.
-export const IMPORT_DIALECT = 'duckdb';
+export const IMPORT_DIALECT = 'duckdb' as const;
 
 export const primitive = (
 	name: string,

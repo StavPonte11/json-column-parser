@@ -46,7 +46,9 @@ ${checks}`
 	);
 	run('node check.cjs');
 	run('node check.mjs');
-	console.log('Packed package works with require, import and deep paths');
+	const output = run('npx --no-install json-column-parser convert int --to trino');
+	if (output !== 'integer') throw new Error('Unexpected output: ' + output);
+	console.log('Packed package works with require, import, deep paths and npx');
 } finally {
 	rmSync(dir, { recursive: true, force: true });
 }

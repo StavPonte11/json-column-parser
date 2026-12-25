@@ -90,6 +90,18 @@ if (!result.ok) {
 
 `toJson` throws if a struct has duplicate field names, because a JavaScript object can't hold both. The tree from `parseType` keeps every field in its original order.
 
+## Command line
+
+```shell
+npx json-column-parser parse 'struct<id:int,tags:array<string>>'
+npx json-column-parser flatten 'struct<id:int,tags:array<string>>'
+npx json-column-parser convert 'struct<id:int>' --to trino
+npx json-column-parser convert --file user.avsc --from avro --to typescript
+npx json-column-parser diff old.txt new.txt
+```
+
+`diff` exits with code 1 if it finds a breaking change, so you can use it in CI. Errors exit with code 2. Add `--json` for output that scripts can read, or `--help` for all options. The command needs Node 18.3 or later.
+
 ## Format and convert types
 
 `formatType` writes a tree back as a type string. `convertType` also translates type names to another dialect, and tells you what gets lost.

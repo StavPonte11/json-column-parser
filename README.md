@@ -165,6 +165,24 @@ diff(before, after, {
 
 Pass `dialect` to `flatten` and `diff` if the types aren't Hive types.
 
+## Read nested values printed by an engine
+
+Trino and Spark print nested values as text that isn't JSON. With the type, `parseValue` can read them.
+
+```js
+import { parseValue } from "json-column-parser";
+
+parseValue("{id=7, city=Haifa, scores=[1, 2]}", "struct<id:int,city:string,scores:array<int>>");
+// { value: { id: 7, city: 'Haifa', scores: [1, 2] }, ambiguous: false }
+
+parseValue("[a, b]", "array<string>");
+// { value: ['a', 'b'], ambiguous: true }
+```
+
+`ambiguous` means that the text has another possible reading. Engines don't quote strings, so `[a, b]` could also be one string with a comma in it. If you control the query, select the value as JSON instead, for example with `json_format(CAST(x AS JSON))` in Trino.
+
+Pass `format: "spark"` for Spark, which prints structs without field names. The `trino` format should also fit Presto and Athena.
+
 ## Write SQL for nested fields
 
 `unnestSql` writes the query that reads a nested field, with one row for each array element on the way.

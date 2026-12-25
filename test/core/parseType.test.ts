@@ -48,7 +48,7 @@ describe('parseType: nested types', () => {
 		});
 		expect(parseType('uniontype<int,array<string>>')).toEqual({
 			kind: 'union',
-			members: [int, { kind: 'array', element: string }]
+			members: [{ type: int }, { type: { kind: 'array', element: string } }]
 		});
 	});
 

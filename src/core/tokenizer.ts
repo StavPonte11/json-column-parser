@@ -6,9 +6,33 @@ export type Token = {
 	end: number;
 };
 
+export type TokenizerOptions = {
+	/** Double quotes surround names, as in standard SQL, instead of strings. */
+	doubleQuotedNames: boolean;
+	/** `[` and `]` are symbols instead of parts of a word. */
+	brackets: boolean;
+};
+
+const STRING = '\'(?:[^\'\\\\]|\\\\[^]|\'\')*\'';
+const DOUBLE_QUOTED_STRING = '"(?:[^"\\\\]|\\\\[^]|"")*"';
+const BACKTICK_NAME = '`(?:[^`]|``)*`';
+const DOUBLE_QUOTED_NAME = '"(?:[^"]|"")*"';
+
 // Every character matches exactly one alternative, so no input is skipped.
-const TOKEN_REGEX =
-	/\s+|(`(?:[^`]|``)*`)|('(?:[^'\\]|\\[^]|'')*'|"(?:[^"\\]|\\[^]|"")*")|([<>(),:])|([^\s<>(),:`'"]+)|([`'"])/g;
+const buildRegex = ({ doubleQuotedNames, brackets }: TokenizerOptions) => {
+	const names = doubleQuotedNames
+		? `${BACKTICK_NAME}|${DOUBLE_QUOTED_NAME}`
+		: BACKTICK_NAME;
+	const strings = doubleQuotedNames
+		? STRING
+		: `${STRING}|${DOUBLE_QUOTED_STRING}`;
+	const symbols = `<>(),:${brackets ? '\\[\\]' : ''}`;
+
+	return new RegExp(
+		`\\s+|(${names})|(${strings})|([${symbols}])|([^\\s${symbols}\`'"]+)|([\`'"])`,
+		'g'
+	);
+};
 
 const ESCAPES: Record<string, string> = {
 	0: '\0',
@@ -42,17 +66,24 @@ const unquoteString = (raw: string): string =>
 			}
 		);
 
-export const tokenize = (input: string): Array<Token> => {
+export const tokenize = (
+	input: string,
+	options: TokenizerOptions
+): Array<Token> => {
 	const tokens: Array<Token> = [];
 
-	for (const match of input.matchAll(TOKEN_REGEX)) {
+	for (const match of input.matchAll(buildRegex(options))) {
 		const [raw, quotedName, string, symbol, word, quote] = match;
 		const start = match.index as number;
 		const add = (kind: Token['kind'], text: string) =>
 			tokens.push({ kind, text, start, end: start + raw.length });
 
 		if (quotedName !== undefined) {
-			add('quotedName', quotedName.slice(1, -1).replace(/``/g, '`'));
+			const quoteMark = quotedName[0];
+			add(
+				'quotedName',
+				quotedName.slice(1, -1).split(quoteMark.repeat(2)).join(quoteMark)
+			);
 		} else if (string !== undefined) {
 			add('string', unquoteString(string));
 		} else if (symbol !== undefined) {

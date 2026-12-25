@@ -1,4 +1,9 @@
-import { DialectConfig, getDialect } from './dialects';
+import {
+	DialectConfig,
+	getDialect,
+	Keyword,
+	MULTI_WORD_TYPES
+} from './dialects';
 import { TypeParseError } from './errors';
 import { Token, tokenize } from './tokenizer';
 import { Field, ParseOptions, ParseResult, TypeNode } from './types';
@@ -10,13 +15,15 @@ const MAX_DEPTH = 256;
 class Parser {
 	private index = 0;
 	private depth = 0;
+	/** Height of the tallest type parsed so far inside the current type. */
+	private innerHeight = 0;
 	private readonly tokens: Array<Token>;
 
 	constructor(
 		private readonly input: string,
 		private readonly dialect: DialectConfig
 	) {
-		this.tokens = tokenize(input);
+		this.tokens = tokenize(input, dialect);
 	}
 
 	parse(): TypeNode {
@@ -35,83 +42,168 @@ class Parser {
 		if (this.current.kind !== 'word') {
 			this.fail('a type');
 		}
+		const siblingHeight = this.innerHeight;
+		this.innerHeight = 0;
+
 		const keyword = this.dialect.keywords.get(this.current.text.toLowerCase());
-		if (!keyword) {
-			return this.parsePrimitive();
-		}
-		if (this.depth === MAX_DEPTH) {
-			this.fail(`at most ${MAX_DEPTH} nested types`);
+		let type = keyword ? this.parseNested(keyword) : this.parsePrimitive();
+		let height = keyword ? this.innerHeight + 1 : 0;
+
+		while (this.dialect.arraySuffix && this.isSymbol('[')) {
+			height++;
+			this.checkDepth(this.depth + height);
+			type = this.parseArraySuffix(type);
 		}
 
+		this.innerHeight = Math.max(siblingHeight, height);
+		return type;
+	}
+
+	private parseNested(keyword: Keyword): TypeNode {
+		const { open, close } = this.dialect;
 		this.depth++;
+		this.checkDepth(this.depth);
 		this.index++;
-		this.expectSymbol('<');
-		const type = this.parseNested(keyword);
-		this.expectSymbol('>');
+		this.expectSymbol(open);
+		const type = this.parseNestedContent(keyword);
+		this.expectSymbol(close);
 		this.depth--;
 
 		return type;
 	}
 
-	private parseNested(kind: 'array' | 'map' | 'struct' | 'union'): TypeNode {
-		switch (kind) {
+	private parseNestedContent(keyword: Keyword): TypeNode {
+		switch (keyword) {
 		case 'array':
-			return { kind, element: this.parseTypeNode() };
+			return { kind: 'array', element: this.parseTypeNode() };
 		case 'map': {
 			const key = this.parseTypeNode();
 			this.expectSymbol(',');
-			return { kind, key, value: this.parseTypeNode() };
+			return { kind: 'map', key, value: this.parseTypeNode() };
 		}
 		case 'struct':
-			return {
-				kind,
-				fields: this.isSymbol('>') ? [] : this.parseList(() => this.parseField())
-			};
+			return { kind: 'struct', fields: this.parseFields() };
+		case 'nested': {
+			const fields = this.parseFields();
+			this.innerHeight++; // One keyword creates two levels.
+			return { kind: 'array', element: { kind: 'struct', fields } };
+		}
 		case 'union':
-			return { kind, members: this.parseList(() => this.parseTypeNode()) };
+			return {
+				kind: 'union',
+				members: this.parseList(() =>
+					this.dialect.namedUnionMembers
+						? this.parseField()
+						: { type: this.parseTypeNode() }
+				)
+			};
+		case 'nullable':
+			return { ...this.parseTypeNode(), nullable: true };
+		case 'lowCardinality':
+			return { ...this.parseTypeNode(), lowCardinality: true };
 		}
 	}
 
+	private parseArraySuffix(element: TypeNode): TypeNode {
+		this.index++;
+		if (this.isSymbol(']')) {
+			this.index++;
+			return { kind: 'array', element };
+		}
+		const { kind, text } = this.current;
+		const length = Number(text);
+		if (kind !== 'word' || !/^\d+$/.test(text) || !Number.isSafeInteger(length)) {
+			this.fail('an array length or "]"');
+		}
+		this.index++;
+		this.expectSymbol(']');
+		return { kind: 'array', element, length };
+	}
+
 	private parsePrimitive(): TypeNode {
-		const words =
-			this.dialect.multiWordTypes.find((candidate: ReadonlyArray<string>) =>
-				candidate.every((word: string, offset: number) =>
-					this.isWord(word, offset)
-				)
-			) ?? [this.current.text.toLowerCase()];
+		const first = this.current.text.toLowerCase();
+		const words = this.matchMultiWordType() ?? [first];
 		this.index += words.length;
 
+		let name = words.join(' ');
 		let params: Array<string | number> = [];
 		if (this.isSymbol('(')) {
 			this.index++;
 			params = this.parseList(() => this.parseParam());
 			this.expectSymbol(')');
+			if (name === 'timestamp' || name === 'time') {
+				name += this.parseTimeZone(name);
+			}
+		} else if (
+			(name === 'timestamp' || name === 'time') &&
+			this.isPhrase(['without', 'time', 'zone'])
+		) {
+			this.index += 3;
 		}
 
-		return { kind: 'primitive', name: words.join(' '), params };
+		return { kind: 'primitive', name, params };
+	}
+
+	/** Parse what follows the precision, as in `timestamp(3) with time zone`. */
+	private parseTimeZone(name: string): string {
+		if (this.isPhrase(['without', 'time', 'zone'])) {
+			this.index += 3;
+			return '';
+		}
+		const suffix = MULTI_WORD_TYPES.filter(
+			(words: ReadonlyArray<string>) => words[0] === name
+		)
+			.map((words: ReadonlyArray<string>) => words.slice(1))
+			.find((words: Array<string>) => this.isPhrase(words));
+		this.index += suffix?.length ?? 0;
+		return suffix ? ` ${suffix.join(' ')}` : '';
 	}
 
 	private parseParam(): string | number {
-		const { kind, text } = this.current;
-		if (kind !== 'word') {
+		const { kind, text, start, end } = this.current;
+		if (kind !== 'word' && kind !== 'string') {
 			this.fail('a type parameter');
 		}
 		this.index++;
+		if (kind === 'string') {
+			return this.input.slice(start, end) + this.parseEnumValue();
+		}
 		// Larger integers would lose digits as numbers, so they stay strings.
 		return /^-?\d+$/.test(text) && Number.isSafeInteger(Number(text))
 			? Number(text)
 			: text;
 	}
 
-	private parseField(): Field {
-		const name = this.parseFieldName();
-		if (this.isSymbol(':')) {
-			this.index++;
-		} else if (!this.dialect.optionalColon) {
-			this.fail('":"');
+	/** Parse the number in ClickHouse `Enum8('a' = 1)`, if there is one. */
+	private parseEnumValue(): string {
+		const { kind, text } = this.current;
+		if (kind !== 'word' || text[0] !== '=') {
+			return '';
 		}
+		this.index++;
+		let value = text.slice(1);
+		if (!value && this.current.kind === 'word') {
+			value = this.current.text;
+			this.index++;
+		}
+		if (!/^-?\d+$/.test(value)) {
+			this.fail('an enum value');
+		}
+		return ` = ${value}`;
+	}
 
-		const field: Field = { name, type: this.parseTypeNode() };
+	private parseFields(): Array<Field> {
+		const { close, fieldSeparator } = this.dialect;
+		return fieldSeparator !== 'space' && this.isSymbol(close)
+			? []
+			: this.parseList(() => this.parseField());
+	}
+
+	private parseField(): Field {
+		const field: Field = this.isUnnamedField()
+			? { type: this.parseTypeNode() }
+			: { name: this.parseFieldName(), type: this.parseTypeNode() };
+
 		if (this.isWord('not')) {
 			this.index++;
 			if (!this.isWord('null')) {
@@ -120,7 +212,7 @@ class Parser {
 			this.index++;
 			field.nullable = false;
 		}
-		if (this.isWord('comment')) {
+		if (this.dialect.comments && this.isWord('comment')) {
 			this.index++;
 			if (this.current.kind !== 'string') {
 				this.fail('a quoted comment');
@@ -131,28 +223,49 @@ class Parser {
 		return field;
 	}
 
-	private parseFieldName(): string {
-		const first = this.current;
-		if (first.kind === 'quotedName') {
-			this.index++;
-			return first.text;
+	/** Decide between `name type` and `type` without parsing ahead. */
+	private isUnnamedField(): boolean {
+		if (!this.dialect.unnamedFields || this.current.kind !== 'word') {
+			return false;
 		}
-		if (first.kind !== 'word') {
+		const next = this.index + (this.matchMultiWordType()?.length ?? 1);
+		const { kind } = this.tokens[next];
+		const nextOffset = next - this.index;
+		return (
+			(kind !== 'word' && kind !== 'quotedName') ||
+			(this.isWord('not', nextOffset) && this.isWord('null', nextOffset + 1))
+		);
+	}
+
+	private parseFieldName(): string {
+		const { fieldSeparator } = this.dialect;
+		const first = this.current;
+		let end = this.index + 1;
+
+		if (first.kind !== 'word' && first.kind !== 'quotedName') {
 			this.fail('a field name');
 		}
-
-		// Metastores store names unquoted, so everything up to the colon is the name.
-		let end = this.index + 1;
-		while (this.tokens[end].kind === 'word') {
-			end++;
-		}
-		const beforeColon =
-			this.tokens[end].kind === 'symbol' && this.tokens[end].text === ':';
-		if (!beforeColon && this.dialect.optionalColon) {
-			end = this.index + 1;
+		if (first.kind === 'word' && fieldSeparator !== 'space') {
+			// Metastores store names unquoted, so all words before a colon are the name.
+			while (this.tokens[end].kind === 'word') {
+				end++;
+			}
+			const beforeColon =
+				this.tokens[end].kind === 'symbol' && this.tokens[end].text === ':';
+			if (!beforeColon && fieldSeparator === 'optionalColon') {
+				end = this.index + 1;
+			}
 		}
 		this.index = end;
-		return this.input.slice(first.start, this.tokens[end - 1].end);
+
+		if (fieldSeparator !== 'space' && this.isSymbol(':')) {
+			this.index++;
+		} else if (fieldSeparator === 'colon') {
+			this.fail('":"');
+		}
+		return first.kind === 'quotedName'
+			? first.text
+			: this.input.slice(first.start, this.tokens[end - 1].end);
 	}
 
 	private parseList<T>(parseItem: () => T): Array<T> {
@@ -162,6 +275,18 @@ class Parser {
 			items.push(parseItem());
 		}
 		return items;
+	}
+
+	private matchMultiWordType(): ReadonlyArray<string> | undefined {
+		return MULTI_WORD_TYPES.find((words: ReadonlyArray<string>) =>
+			this.isPhrase(words)
+		);
+	}
+
+	private isPhrase(words: ReadonlyArray<string>): boolean {
+		return words.every((word: string, offset: number) =>
+			this.isWord(word, offset)
+		);
 	}
 
 	private isSymbol(symbol: string): boolean {
@@ -178,6 +303,12 @@ class Parser {
 			this.fail(`"${symbol}"`);
 		}
 		this.index++;
+	}
+
+	private checkDepth(depth: number): void {
+		if (depth > MAX_DEPTH) {
+			this.fail(`at most ${MAX_DEPTH} nested types`);
+		}
 	}
 
 	private fail(expected: string): never {

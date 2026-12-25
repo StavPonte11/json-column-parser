@@ -61,7 +61,7 @@ console.dir((parsed[0].colType as types.JSONArray)[0]);
 
 ## Typed parser
 
-`parseType` is a newer parser that handles maps, unions, parameterized types such as `decimal(10,2)`, comments, any letter case and whitespace. It supports the `hive` (default) and `spark` dialects.
+`parseType` is a newer parser that handles maps, unions, parameterized types such as `decimal(10,2)`, comments, any letter case and whitespace. It supports the `hive` (default), `spark`, `trino`, `bigquery`, `duckdb` and `clickhouse` dialects.
 
 ```js
 import { parseType, safeParseType, toJson } from "json-column-parser";
@@ -89,6 +89,29 @@ if (!result.ok) {
 ```
 
 `toJson` throws if a struct has duplicate field names, because a JavaScript object can't hold both. The tree from `parseType` keeps every field in its original order.
+
+## Format and convert types
+
+`formatType` writes a tree back as a type string. `convertType` also translates type names to another dialect, and tells you what gets lost.
+
+```js
+import { convertType, formatType, parseType } from "json-column-parser";
+
+formatType(parseType("struct<id:int,tags:array<string>>"), { pretty: true });
+// struct<
+//   id: int,
+//   tags: array<string>
+// >
+
+convertType("struct<id:bigint,tags:map<string,int>>", { from: "hive", to: "bigquery" });
+// {
+//   text: 'STRUCT<id INT64, tags ARRAY<STRUCT<key STRING, value INT64>>>',
+//   warnings: ['tags: map becomes an array of key and value structs'],
+//   type: { ... }
+// }
+```
+
+Types without a known equivalent are kept as they are, with a warning. Converting a union throws an error if the target dialect has no union type.
 
 ### Limitations of `parser.parseColumns` and `parser.parseColumnType`
 

@@ -1,7 +1,7 @@
 import { Field, TypeNode } from '../core/types';
 import { childPath, fieldPath, memberPath, withPath } from '../schema/path';
 import {
-	createNodeCounter,
+	createGuard,
 	enumType,
 	finishImport,
 	ImportOptions,
@@ -30,12 +30,15 @@ const UNSUPPORTED = ['allOf', 'not', 'if', 'patternProperties', 'prefixItems'];
 class JsonSchemaImporter {
 	readonly warnings: Array<string> = [];
 	private readonly activeRefs = new Set<string>();
-	private readonly countNode = createNodeCounter();
+	private readonly guard = createGuard();
 
 	constructor(private readonly root: unknown) {}
 
 	read(schema: unknown, path: string): Imported {
-		this.countNode();
+		return this.guard(() => this.readSchema(schema, path));
+	}
+
+	private readSchema(schema: unknown, path: string): Imported {
 		if (schema === true) {
 			return { type: primitive('json'), nullable: true };
 		}
@@ -75,7 +78,7 @@ class JsonSchemaImporter {
 		if (this.activeRefs.has(ref)) {
 			throw new Error(withPath(path, `${ref} refers to itself`));
 		}
-		let target: unknown = ref.startsWith('#') ? this.root : undefined;
+		let target: unknown = /^#(\/|$)/.test(ref) ? this.root : undefined;
 		for (const part of ref.split('/').slice(1)) {
 			const key = decodeURIComponent(part)
 				.replace(/~1/g, '/')
@@ -136,8 +139,12 @@ class JsonSchemaImporter {
 		case 'string':
 			return this.readString(schema);
 		case 'array':
-			return schema.items === undefined
-				? this.anyJson(path, 'an array without items').type
+			// Before draft 2020-12, a list of items described a tuple.
+			return schema.items === undefined || Array.isArray(schema.items)
+				? this.anyJson(
+					path,
+					schema.items ? 'a tuple is not supported' : 'an array without items'
+				).type
 				: {
 					kind: 'array',
 					element: this.read(schema.items, childPath(path, 'element')).type
@@ -145,6 +152,9 @@ class JsonSchemaImporter {
 		case 'object':
 			return this.readObject(schema, path);
 		case undefined:
+			if (isObject(schema.properties)) {
+				return this.readObject(schema, path);
+			}
 			return Object.keys(schema).some(key => !/^(\$|title|desc)/.test(key))
 				? this.anyJson(path, 'a schema without a type').type
 				: primitive('json');
@@ -198,9 +208,12 @@ class JsonSchemaImporter {
 			this.warnings.push(withPath(path, 'additionalProperties are lost'));
 		}
 
+		const allowed = Object.entries(properties).filter(
+			([, property]) => property !== false
+		);
 		return {
 			kind: 'struct',
-			fields: Object.entries(properties).map(([name, property], index) => {
+			fields: allowed.map(([name, property], index) => {
 				const { type, nullable } = this.read(
 					property,
 					fieldPath(path, { name }, index)

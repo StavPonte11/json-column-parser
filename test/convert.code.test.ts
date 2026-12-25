@@ -182,3 +182,21 @@ export type Row = z.infer<typeof Row>;
 		expect(accepts(schemaOf('decimal(4,2)', { decimal: 'number' }), 5.25)).toBe(true);
 	});
 });
+
+describe('generated code, found in review', () => {
+	it('keeps backslashes in DuckDB enums, where they are not escapes', () => {
+		const type = parseType('ENUM(\'a\\b\', \'it\'\'s\')', { dialect: 'duckdb' });
+		expect(toTypeScript(type, { dialect: 'duckdb' })).toBe(
+			'export type Schema = \'a\\\\b\' | \'it\\\'s\';\n'
+		);
+		const other = parseType('Enum8(\'it\\\'s\' = 1)', { dialect: 'clickhouse' });
+		expect(toTypeScript(other, { dialect: 'clickhouse' })).toBe(
+			'export type Schema = \'it\\\'s\';\n'
+		);
+	});
+
+	it.each(['class', 'string', 'await', 'undefined'])('rejects %s as a name', name => {
+		expect(() => toTypeScript(parseType('int'), { name })).toThrow('valid type name');
+		expect(() => toZod(parseType('int'), { name })).toThrow('valid type name');
+	});
+});

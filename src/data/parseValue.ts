@@ -104,8 +104,16 @@ class ValueReader {
 						? BigInt(text)
 						: text;
 			}
+		} else if (name === 'date') {
+			if (/^[+-]?\d{4,}-\d\d-\d\d( BC)?$/.test(text)) {
+				yield text;
+			}
+		} else if (name === 'timestamp' || name === 'timestamptz') {
+			if (/^[+-]?\d{4,}-\d\d-\d\d[ T]\d\d:\d\d/.test(text)) {
+				yield text;
+			}
 		} else if (text !== '' && text !== 'null' && text !== 'NULL') {
-			yield text; // Dates, times, UUIDs and bytes
+			yield text; // Times, UUIDs and bytes
 		}
 	}
 

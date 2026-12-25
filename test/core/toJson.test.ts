@@ -54,3 +54,8 @@ describe('toJson', () => {
 		).toBe('{"__proto__":"int","constructor":"string"}');
 	});
 });
+
+it('writes the precision where the dialects write it', () => {
+	const type = parseType('array(timestamp(3) with time zone)', { dialect: 'trino' });
+	expect(toJson(type)).toEqual(['timestamp(3) with time zone']);
+});

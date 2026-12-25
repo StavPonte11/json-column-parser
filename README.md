@@ -26,6 +26,8 @@ unnestSql(type, "[].grades[].course", { dialect: "trino", table: "classes", colu
 npm install json-column-parser
 ```
 
+It works with `import` and `require`, and needs Node 20 or later. TypeScript types are included.
+
 | I want to | Use |
 |---|---|
 | Read a type as a tree | [`parseType`](#parse-a-type) |
@@ -335,7 +337,7 @@ npx json-column-parser convert --file user.avsc --from avro --to typescript
 npx json-column-parser diff old.txt new.txt
 ```
 
-`diff` exits with code 1 if it finds a breaking change, so you can use it in CI. Errors exit with code 2. Add `--json` for output that scripts can read, or `--help` for all options. The command needs Node 18.11 or later.
+`diff` exits with code 1 if it finds a breaking change, so you can use it in CI. Errors exit with code 2. Add `--json` for output that scripts can read, or `--help` for all options.
 
 ## Check pull requests
 
@@ -369,59 +371,35 @@ Each file contains one type string, or one Avro or JSON Schema document if you s
 
 To run it locally, use `npm run site`.
 
-## The original functions
+## Parse table columns to plain JSON
 
-`parser.parseColumns` and `parser.parseColumnType` are the first version of this package. They keep working, but `parseType` is the better choice for new code.
+`parser.parseColumns` takes the columns of a table and returns their types as plain JSON. Structs become objects, and arrays become arrays with one element.
 
 ```js
-import { parser, types } from "json-column-parser";
+import { parser } from "json-column-parser";
 
-const nestedColumn =
-  "array<struct<student:struct<name:string,id:string,subjects:array<struct<sub_name:string,sub_id:bigint>>>,supply:struct<amount:bigint,product:struct<product_id:string,product_name:string,template:struct<code:string,currency:string>>,color:string>>>";
-
-// Parse one or more columns
-const parsed = parser.parseColumns([
-  { name: "test_column", type: nestedColumn, description: "test_description" },
+parser.parseColumns([
+  { name: "id", type: "bigint", description: "Key" },
+  { name: "tags", type: "array<struct<name:string,price:decimal(10,2)>>" },
+  { name: "broken", type: "struct<a:int" },
 ]);
-
-console.dir(parsed[0].colType);
-console.dir((parsed[0].colType as types.JSONArray)[0]);
+// [
+//   { colName: 'id', colDescription: 'Key', colType: 'bigint' },
+//   { colName: 'tags', colDescription: '', colType: [{ name: 'string', price: 'decimal(10,2)' }] },
+//   {
+//     colName: 'broken',
+//     colDescription: '',
+//     colType: 'struct<a:int',
+//     colError: 'Expected ">" but found end of input at position 12'
+//   }
+// ]
 ```
 
-Output:
+`parser.parseColumnType` does the same for one type, and throws if it's malformed. Both read Hive and Trino types by default. Pass `{ dialect: "bigquery" }` as the second argument for other engines.
 
-```js
-[
-  {
-    student: { name: 'string', id: 'string', subjects: [Array] },
-    supply: { amount: 'bigint', product: [Object], color: 'string' }
-  }
-]
-```
+Plain objects can't hold two fields with the same name, or fields without a name. `parseType` handles both.
 
-```js
-{
-  student: { name: 'string', id: 'string', subjects: [ [Object] ] },
-  supply: {
-    amount: 'bigint',
-    product: {
-      product_id: 'string',
-      product_name: 'string',
-      template: [Object]
-    },
-    color: 'string'
-  }
-}
-```
-
-### Limitations of `parser.parseColumns` and `parser.parseColumnType`
-
-Their output stays the same in all 2.x versions, including these known problems. Use `parseType` to avoid them.
-
-- Maps, and structs containing types such as `decimal(10,2)`, aren't parsed correctly. An array of maps gives wrong output without an error.
-- Uppercase keywords aren't recognized, and spaces end up in field names and types.
-- Duplicate field names are dropped.
-- Malformed types are returned unchanged, without an error.
+These functions changed in 3.0. See [MIGRATION.md](MIGRATION.md) if you used them before.
 
 ## Contributing
 

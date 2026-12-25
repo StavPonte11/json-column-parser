@@ -4,6 +4,14 @@ import * as types from '../common/types/type.common';
 
 export { parser, types, SupportedDataSources };
 
+export type {
+	JSONArray,
+	JSONObject,
+	JSONType,
+	ParsedColumn,
+	RawColumn
+} from '../common/types/type.common';
+export type { ParseColumnOptions } from './utils/parseColumn.util';
 export { parseType, safeParseType } from './core/parseType';
 export { formatType } from './core/formatType';
 export { convertType } from './convert/convertType';

@@ -1,19 +1,13 @@
-import { parser, parseType, toJson } from '../../src/index';
-import { hiveColumnsToTest } from '../testSubjects';
+import { parseType, toJson } from '../../src/index';
 
 const convert = (input: string) => toJson(parseType(input));
 
 describe('toJson', () => {
-	const { invalid1, invalid2, invalid3, ...valid } = hiveColumnsToTest;
-
-	it.each(Object.entries(valid))(
-		'matches the 2.0.0 output for %s',
-		(_name, input) => {
-			expect(convert(input)).toEqual(parser.parseColumnType(input));
-		}
-	);
-
-	it.each([invalid1, invalid2, invalid3])('rejects %s', input => {
+	it.each([
+		'struct<name:string',
+		'array<name:string,id:string>',
+		'struc<name:string>'
+	])('rejects %s', input => {
 		expect(() => parseType(input)).toThrow(SyntaxError);
 	});
 

@@ -3,68 +3,50 @@ import {
 	ParsedColumn,
 	RawColumn
 } from '../../common/types/type.common';
-import {
-	replaceOpeningDelimiters,
-	replaceClosingDelimiter,
-	wrapWithQuotes
-} from './helpers.util';
+import { getDialect } from '../core/dialects';
+import { parseType } from '../core/parseType';
+import { toJson } from '../core/toJson';
+import { Dialect } from '../core/types';
+
+export type ParseColumnOptions = {
+	/**
+	 * Dialect of the types. By default, types such as `array(...)`, `map(...)`
+	 * and `row(...)` are read as Trino, and all others as Hive.
+	 */
+	dialect?: Dialect;
+};
+
+const detectDialect = (type: string): Dialect =>
+	/^\s*(array|map|row)\s*\(/i.test(type) ? 'trino' : 'hive';
 
 /**
- * Map and parse the column from one of the supported formats to json
- * @param columns: Columns array to parse
- * @returns Array: Array of json columns
+ * Parse the type of one column to plain JSON: structs become objects, and
+ * arrays become one-element arrays.
+ * @throws TypeParseError when the type is malformed
+ * @throws Error when a struct has duplicate or missing field names
+ */
+export const parseColumnType = (
+	type: string,
+	{ dialect }: ParseColumnOptions = {}
+): JSONType => toJson(parseType(type, { dialect: dialect ?? detectDialect(type) }));
+
+/**
+ * Parse the types of several columns. A column whose type can't be parsed
+ * keeps its text and gets a `colError`.
  */
 export const parseColumns = (
-	columns: Array<RawColumn>
+	columns: Array<RawColumn>,
+	options: ParseColumnOptions = {}
 ): Array<ParsedColumn> => {
-	return columns.map((column: RawColumn) => _parseColumn(column));
-};
-
-/**
- * Parse a given column
- * @param column   : A raw column object
- * @returns Column : A parsed column object
- */
-const _parseColumn = (column: RawColumn): ParsedColumn => {
-	const parsedColumnType = parseColumnType(column.type);
-	return {
-		colName: column.name,
-		colType: parsedColumnType,
-		colDescription: column.description ?? ''
-	};
-};
-
-/**
- * Parse the string formatted column type to json (or string if simple type)
- * @param columnType : A string representation of the column in the supported format
- * @returns The parsed column type => <struct to {}, <array to []...
- */
-export const parseColumnType = (columnType: string): string | JSONType => {
-	try {
-		return handleComplicatedColumnType(columnType);
-	} catch (error) {
-		return columnType;
+	if (options.dialect !== undefined) {
+		getDialect(options.dialect); // Throws if there is no such dialect.
 	}
-};
-
-/**
- * Helper function to handle complicated column types
- * @param columnTypeRaw: The formatted column type needed to be parsed
- * @returns: A json representation of the column type
- */
-export const handleComplicatedColumnType = (
-	columnTypeRaw: string
-): JSONType => {
-	// Replace all opening brackets
-	let columnTypeToJson = replaceOpeningDelimiters(columnTypeRaw);
-
-	// Replace all closing brackets
-	columnTypeToJson = replaceClosingDelimiter(columnTypeToJson);
-
-	// Wrap with quotes for json parse
-	columnTypeToJson = wrapWithQuotes(columnTypeToJson);
-
-	const jsonObjectColumnType = JSON.parse(columnTypeToJson);
-
-	return jsonObjectColumnType;
+	return columns.map(({ name, type, description }: RawColumn) => {
+		const column = { colName: name, colDescription: description ?? '' };
+		try {
+			return { ...column, colType: parseColumnType(type, options) };
+		} catch (error) {
+			return { ...column, colType: type, colError: (error as Error).message };
+		}
+	});
 };

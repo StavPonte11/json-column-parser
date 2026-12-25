@@ -1,11 +1,36 @@
 {
   "name": "json-column-parser",
-  "version": "2.1.0",
+  "version": "3.0.0-beta.1",
   "description": "Parse, compare, convert and query nested column types from Hive, Spark, Trino, BigQuery, DuckDB and ClickHouse",
   "main": "lib/src/index.js",
+  "module": "lib/index.mjs",
   "types": "lib/src/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/index.d.mts",
+        "default": "./lib/index.mjs"
+      },
+      "require": {
+        "types": "./lib/src/index.d.ts",
+        "default": "./lib/src/index.js"
+      }
+    },
+    "./lib/common/types/type.common": {
+      "types": "./lib/common/types/type.common.d.ts",
+      "default": "./lib/common/types/type.common.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "tag": "next"
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "node -e \"fs.rmSync('lib',{recursive:true,force:true})\" && tsc && node scripts/build-esm.mjs",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:lint": "npm run lint",
@@ -69,6 +94,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^8.57.1",
     "jest": "~30.4.2",
+    "json-column-parser-v2": "npm:json-column-parser@^2.0.0",
     "typescript": "^5.9.3",
     "zod": "^4.6.7"
   },

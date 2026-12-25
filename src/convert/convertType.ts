@@ -1,12 +1,9 @@
 import { formatType } from '../core/formatType';
 import { parseType } from '../core/parseType';
 import { Dialect, Field, PrimitiveType, TypeNode } from '../core/types';
-import {
-	CommonName,
-	DEFAULT_DECIMAL,
-	TIMESTAMP_PRECISION,
-	TYPE_NAMES
-} from './typeNames';
+import { fieldPath, memberPath } from '../schema/path';
+import { CommonType, toCommonType } from './commonType';
+import { CommonName, TIMESTAMP_PRECISION, TYPE_NAMES } from './typeNames';
 
 export type ConvertOptions = {
 	from: Dialect;
@@ -20,13 +17,6 @@ export type ConvertResult = {
 	type: TypeNode;
 	/** What the target dialect can't express, one sentence for each case. */
 	warnings: Array<string>;
-};
-
-type CommonType = {
-	name: CommonName;
-	params: Array<string | number>;
-	/** Digits after the decimal point of a second, for timestamps. */
-	precision?: number;
 };
 
 const UNSIGNED_FALLBACK = {
@@ -66,7 +56,7 @@ class Converter {
 				? this.convertEmptyStruct(path, nullable)
 				: {
 					kind: 'struct',
-					fields: this.convertFields(type.fields, path, 'field')
+					fields: this.convertFields(type.fields, path, 'field', fieldPath)
 				};
 		case 'union':
 			return this.convertUnion(type.members, path);
@@ -129,7 +119,7 @@ class Converter {
 		if (this.to === 'duckdb') {
 			return {
 				kind: 'union',
-				members: this.convertFields(members, path, 'member')
+				members: this.convertFields(members, path, 'member', memberPath)
 			};
 		}
 		if (members.some(({ name }) => name !== undefined)) {
@@ -139,7 +129,7 @@ class Converter {
 			kind: 'union',
 			members: members.map((member: Field, index: number) => ({
 				// ClickHouse variants are nullable as a whole, never by member.
-				type: this.convert(member.type, `${path}|${index + 1}`, false)
+				type: this.convert(member.type, memberPath(path, member, index), false)
 			}))
 		};
 	}
@@ -147,7 +137,8 @@ class Converter {
 	private convertFields(
 		fields: Array<Field>,
 		path: string,
-		prefix: string
+		prefix: string,
+		pathOf: typeof fieldPath
 	): Array<Field> {
 		const keepsUnnamed = ['trino', 'bigquery', 'clickhouse'].includes(this.to);
 		const taken = new Set(fields.map(({ name }) => name));
@@ -155,14 +146,14 @@ class Converter {
 		return fields.map((field: Field, index: number) => {
 			let { name } = field;
 			const label = name ?? `${prefix}${index + 1}`;
-			const fieldPath = path ? `${path}.${label}` : label;
+			const childPath = pathOf(path, { ...field, name: label }, index);
 			if (name === undefined && !keepsUnnamed) {
 				name = label;
 				while (taken.has(name)) {
 					name += '_';
 				}
 				taken.add(name);
-				this.warn(fieldPath, 'unnamed, so it was given this name');
+				this.warn(childPath, 'unnamed, so it was given this name');
 			}
 
 			// ClickHouse marks the nullable fields instead of the required ones.
@@ -171,7 +162,7 @@ class Converter {
 				(this.from === 'clickhouse' && !field.type.nullable);
 			const converted: Field = {
 				...(name === undefined ? {} : { name }),
-				type: this.convert(field.type, fieldPath, !required)
+				type: this.convert(field.type, childPath, !required)
 			};
 			if (required && ['spark', 'bigquery'].includes(this.to)) {
 				converted.nullable = false;
@@ -181,13 +172,13 @@ class Converter {
 				// ClickHouse arrays, maps and tuples can't be nullable anyway.
 				(field.nullable === false || field.type.kind === 'primitive')
 			) {
-				this.warn(fieldPath, 'NOT NULL is lost');
+				this.warn(childPath, 'NOT NULL is lost');
 			}
 			if (field.comment !== undefined) {
 				if (['hive', 'spark'].includes(this.to)) {
 					converted.comment = field.comment;
 				} else {
-					this.warn(fieldPath, 'the comment is lost');
+					this.warn(childPath, 'the comment is lost');
 				}
 			}
 			return converted;
@@ -206,60 +197,12 @@ class Converter {
 		return this.write(common, path);
 	}
 
-	/** Translate a name of the source dialect to a common type. */
-	private read(
-		{ name, params }: PrimitiveType,
-		path: string
-	): CommonType | undefined {
-		const common = TYPE_NAMES[this.from].get(name);
-		const [first] = params;
-
-		switch (common) {
-		case undefined:
-			return undefined;
-		case 'decimal':
-			return { name: common, params: this.readDecimal(name, params) };
-		case 'varchar':
-			return typeof first === 'number'
-				? { name: common, params: [first] }
-				: { name: 'string', params: [] };
-		case 'time':
-		case 'timestamp':
-		case 'timestamptz': {
-			if (this.from === 'clickhouse' && params.length > (name === 'datetime64' ? 1 : 0)) {
-				this.warn(path, `the time zone ${params[params.length - 1]} is lost`);
-			}
-			const suffix = { timestamp_s: 0, timestamp_ms: 3, timestamp_ns: 9 }[name];
-			const precision =
-				typeof first === 'number'
-					? first
-					: suffix ?? TIMESTAMP_PRECISION[this.from][0];
-			return { name: common, params: [], precision };
+	private read(type: PrimitiveType, path: string): CommonType | undefined {
+		const common = toCommonType(type, this.from);
+		if (common?.timeZone) {
+			this.warn(path, `the time zone ${common.timeZone} is lost`);
 		}
-		default:
-			return { name: common, params };
-		}
-	}
-
-	private readDecimal(
-		name: string,
-		params: Array<string | number>
-	): Array<string | number> {
-		const maxPrecision = {
-			decimal32: 9,
-			decimal64: 18,
-			decimal128: 38,
-			decimal256: 76
-		}[name];
-		if (maxPrecision) {
-			return [maxPrecision, params[0] ?? 0];
-		}
-		if (params.length) {
-			return [params[0], params[1] ?? 0];
-		}
-		return name === 'bignumeric' || name === 'bigdecimal'
-			? [76, 38]
-			: DEFAULT_DECIMAL[this.from];
+		return common;
 	}
 
 	/** Find the closest type of the target dialect. */

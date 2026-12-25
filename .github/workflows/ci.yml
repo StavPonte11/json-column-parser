@@ -26,3 +26,14 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run test:pack
+
+  # Checks that the action itself starts and runs.
+  action:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          files: examples/**/*.schema
+          token: ''

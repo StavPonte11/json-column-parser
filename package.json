@@ -59,7 +59,9 @@
   "files": [
     "lib",
     "src",
-    "common"
+    "common",
+    "!lib/src/action",
+    "!src/action"
   ],
   "overrides": {
     "@jest/reporters": {

@@ -45,6 +45,11 @@ describe('command line', () => {
 		]);
 	});
 
+	it('lists a very large number of fields', () => {
+		const names = Array.from({ length: 200000 }, (_, i) => `f${i}:int`);
+		expect(cli(['flatten'], `struct<${names.join(',')}>`).code).toBe(0);
+	});
+
 	it('converts to dialects, schemas and code, with warnings apart from the output', () => {
 		expect(cli(['convert', 'map<string,int>', '--to', 'bigquery'])).toEqual({
 			code: 0,

@@ -1,0 +1,42 @@
+name: Nested schema guard
+description: Comment on pull requests that change nested column types, and fail on breaking changes
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  files:
+    description: Schema files to check, as glob patterns with one on each line
+    required: true
+  from:
+    description: 'Format of the files: hive, spark, trino, bigquery, duckdb, clickhouse, avro or json-schema'
+    default: hive
+  fail-on-breaking:
+    description: Fail the check if there are breaking changes
+    default: 'true'
+  token:
+    description: Token for the comment. Set to an empty string to turn comments off
+    default: ${{ github.token }}
+
+outputs:
+  breaking:
+    description: Number of breaking changes
+    value: ${{ steps.guard.outputs.breaking }}
+
+runs:
+  using: composite
+  steps:
+    - name: Build
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --ignore-scripts --no-audit --no-fund --silent && npm run --silent build
+    - name: Compare schemas
+      id: guard
+      shell: bash
+      env:
+        INPUT_FILES: ${{ inputs.files }}
+        INPUT_FROM: ${{ inputs.from }}
+        INPUT_FAIL_ON_BREAKING: ${{ inputs.fail-on-breaking }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        GUARD: ${{ github.action_path }}/lib/src/action/main.js
+      run: node "$GUARD"

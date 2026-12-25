@@ -102,6 +102,30 @@ npx json-column-parser diff old.txt new.txt
 
 `diff` exits with code 1 if it finds a breaking change, so you can use it in CI. Errors exit with code 2. Add `--json` for output that scripts can read, or `--help` for all options. The command needs Node 18.3 or later.
 
+## Check pull requests
+
+The GitHub Action in this repository compares schema files in a pull request. It comments with the changes, and fails if any of them are breaking.
+
+```yaml
+name: Schemas
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  schemas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: StavPonte11/json-column-parser@main
+        with:
+          files: schemas/**/*.schema
+```
+
+Each file contains one type string, or one Avro or JSON Schema document if you set `from: avro` or `from: json-schema`. Set `fail-on-breaking: false` to only report changes. In pull requests from forks, GitHub doesn't allow the comment, so the report is only in the summary of the run.
+
 ## Format and convert types
 
 `formatType` writes a tree back as a type string. `convertType` also translates type names to another dialect, and tells you what gets lost.

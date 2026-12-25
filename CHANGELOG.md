@@ -16,7 +16,7 @@ Nothing changes for code that works with 2.0.0. `parser.parseColumns` and `parse
 - `unnestSql`: write the query that reads a nested field.
 - `parseValue`: read nested values that Trino and Spark print.
 - `toPrompt` and `toJson`: a short outline and a compact JSON form of a type.
-- The `json-column-parser` command. It needs Node 18.3 or later.
+- The `json-column-parser` command. It needs Node 18.11 or later.
 - A GitHub Action that reports breaking schema changes in pull requests.
 - A [playground](https://stavponte11.github.io/json-column-parser/) in the browser.
 

@@ -335,7 +335,7 @@ npx json-column-parser convert --file user.avsc --from avro --to typescript
 npx json-column-parser diff old.txt new.txt
 ```
 
-`diff` exits with code 1 if it finds a breaking change, so you can use it in CI. Errors exit with code 2. Add `--json` for output that scripts can read, or `--help` for all options. The command needs Node 18.3 or later.
+`diff` exits with code 1 if it finds a breaking change, so you can use it in CI. Errors exit with code 2. Add `--json` for output that scripts can read, or `--help` for all options. The command needs Node 18.11 or later.
 
 ## Check pull requests
 
